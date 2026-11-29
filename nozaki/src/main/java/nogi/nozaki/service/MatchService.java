@@ -11,9 +11,37 @@ import nogi.nozaki.model.MatchMapper;
 public class MatchService {
 
   private final MatchMapper matchMapper;
+  private final ChessRuleService chessRuleService;
 
-  public MatchService(MatchMapper matchMapper) {
+  public MatchService(MatchMapper matchMapper, ChessRuleService chessRuleService) {
     this.matchMapper = matchMapper;
+    this.chessRuleService = chessRuleService;
+  }
+
+  public ChessRuleService.MoveResult move(String matchId, String playerName, int from, int to) {
+    Match match = findMatch(matchId);
+    if (match == null) {
+      throw new MatchNotFoundException();
+    }
+
+    String playerColor;
+    if (playerName.equals(match.getWhite())) {
+      playerColor = "白";
+    } else if (playerName.equals(match.getBlack())) {
+      playerColor = "黒";
+    } else {
+      throw new MatchPlayerMismatchException();
+    }
+
+    String board = match.getBoard().isEmpty()
+        ? "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR"
+        : match.getBoard();
+    ChessRuleService.MoveResult result = chessRuleService.move(
+        board, match.getTurn(), playerColor, from, to);
+    match.setBoard(result.board());
+    match.setTurn(result.turn());
+    matchMapper.updateBoardAndTurn(match);
+    return result;
   }
 
   public Match createMatch(String playerName) {

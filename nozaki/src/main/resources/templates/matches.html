@@ -48,10 +48,12 @@
     <p>対戦ID: <span th:text="${match.matchId}"></span></p>
     <p>プレイヤー名: <span th:text="${playerName}"></span></p>
     <p>担当色: <span th:text="${color}"></span></p>
-    <p>手番: <span th:text="${#strings.isEmpty(match.turn) ? '白' : match.turn}"></span></p>
+    <p>手番: <span id="turn" th:text="${#strings.isEmpty(match.turn) ? '白' : match.turn}"></span></p>
     <p>対局状態・勝敗: <span th:text="${match.state}"></span></p>
     <div id="board" class="board" role="grid"
-      th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board}"></div>
+      th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName}">
+    </div>
+    <p id="move-error" role="alert"></p>
   </section>
   <p th:if="${error}" th:text="${error}"></p>
   <form th:if="${match == null}" method="post" action="/matches/create">
@@ -71,24 +73,7 @@
     <label>参加時のプレイヤー名 <input type="text" name="playerName" required></label>
     <button type="submit">再参加</button>
   </form>
-  <script th:if="${match != null}">
-    const boardElement = document.getElementById("board");
-    const pieces = {
-      "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
-      "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚"
-    };
-    const board = boardElement.dataset.board;
-
-    for (let index = 0; index < board.length; index += 1) {
-      const square = document.createElement("button");
-      square.type = "button";
-      square.className = "square";
-      square.setAttribute("role", "gridcell");
-      square.setAttribute("aria-label", `盤面 ${index + 1}`);
-      square.textContent = pieces[board[index]] || "";
-      boardElement.appendChild(square);
-    }
-  </script>
+  <script th:if="${match != null}" src="/match-board.js"></script>
 </body>
 
 </html>

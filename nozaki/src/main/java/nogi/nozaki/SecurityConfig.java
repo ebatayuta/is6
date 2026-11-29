@@ -12,7 +12,7 @@ public class SecurityConfig {
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		http.csrf(csrf -> csrf.ignoringRequestMatchers("/matches/**"))
 			.authorizeHttpRequests(authorize -> authorize
-				.requestMatchers("/matches", "/matches/**").permitAll()
+				.requestMatchers("/matches", "/matches/**", "/match-board.js").permitAll()
 				.anyRequest().authenticated())
 			.formLogin(form -> form.permitAll());
 		return http.build();
