@@ -34,6 +34,7 @@ BODY_FILE="$DEFAULT_BODY"
 [[ -f "$BODY_FILE" ]] || { echo "エラー: PR本文ファイルがありません: $BODY_FILE" >&2; exit 1; }
 "${SCRIPT_DIR}/validate-body.sh" "$BODY_FILE" --check-related-issues
 mapfile -t RELATED_NUMBERS < <(awk '
+  { sub(/\r$/, "") }
   $0 == "## 関連Issue" { in_section = 1; next }
   in_section && /^## / { exit }
   in_section { print }
