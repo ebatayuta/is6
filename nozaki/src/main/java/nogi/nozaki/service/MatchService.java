@@ -23,6 +23,9 @@ public class MatchService {
     if (match == null) {
       throw new MatchNotFoundException();
     }
+    if (match.getState() != null && match.getState().startsWith("CHECKMATE")) {
+      throw new MatchFinishedException();
+    }
 
     String playerColor;
     if (playerName.equals(match.getWhite())) {
@@ -40,7 +43,8 @@ public class MatchService {
         board, match.getTurn(), playerColor, from, to);
     match.setBoard(result.board());
     match.setTurn(result.turn());
-    matchMapper.updateBoardAndTurn(match);
+    match.setState(result.state());
+    matchMapper.updateBoardTurnAndState(match);
     return result;
   }
 
@@ -90,5 +94,8 @@ public class MatchService {
   }
 
   public static class MatchPlayerMismatchException extends RuntimeException {
+  }
+
+  public static class MatchFinishedException extends RuntimeException {
   }
 }

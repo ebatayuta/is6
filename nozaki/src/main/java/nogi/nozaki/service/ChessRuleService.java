@@ -29,6 +29,9 @@ public class ChessRuleService {
     if (target != '.' && belongsTo(target, playerColor)) {
       throw new IllegalMoveException("自分の駒がある場所には移動できません。");
     }
+    if (Character.toLowerCase(target) == 'k') {
+      throw new IllegalMoveException("王を直接取ることはできません。");
+    }
     if (!isLegalMove(board, piece, from, to, target)) {
       throw new IllegalMoveException("不正な手です。");
     }
@@ -36,7 +39,22 @@ public class ChessRuleService {
     StringBuilder movedBoard = new StringBuilder(board);
     movedBoard.setCharAt(from, '.');
     movedBoard.setCharAt(to, piece);
-    return new MoveResult(movedBoard.toString(), playerColor.equals("白") ? "黒" : "白");
+    String moved = movedBoard.toString();
+
+    if (isInCheck(moved, playerColor)) {
+      throw new IllegalMoveException("自分の王がチェックされています。");
+    }
+
+    String nextTurn = playerColor.equals("白") ? "黒" : "白";
+    if (isInCheck(moved, nextTurn)) {
+      if (!hasLegalMove(moved, nextTurn)) {
+        String winner = playerColor;
+        String state = "CHECKMATE_" + (winner.equals("白") ? "WHITE_WIN" : "BLACK_WIN");
+        return new MoveResult(moved, nextTurn, "CHECKMATE", winner, state);
+      }
+      return new MoveResult(moved, nextTurn, "CHECK", "", "CHECK_" + (nextTurn.equals("白") ? "WHITE" : "BLACK"));
+    }
+    return new MoveResult(moved, nextTurn, "", "", "ONGOING");
   }
 
   private boolean isLegalMove(String board, char piece, int from, int to, char target) {
@@ -74,7 +92,8 @@ public class ChessRuleService {
       int middleSquare = (fromRow + direction) * 8 + fromColumn;
       return board.charAt(middleSquare) == '.';
     }
-    return columnDifference == 1 && rowDifference == direction && target != '.';
+    return columnDifference == 1 && rowDifference == direction && target != '.'
+        && !belongsTo(target, Character.isUpperCase(piece) ? "白" : "黒");
   }
 
   private boolean pathIsClear(String board, int from, int to) {
@@ -96,6 +115,59 @@ public class ChessRuleService {
     return playerColor.equals("白") == Character.isUpperCase(piece);
   }
 
+  private boolean hasLegalMove(String board, String playerColor) {
+    for (int from = 0; from < 64; from++) {
+      char piece = board.charAt(from);
+      if (piece == '.' || !belongsTo(piece, playerColor)) {
+        continue;
+      }
+      for (int to = 0; to < 64; to++) {
+        char target = board.charAt(to);
+        if (target != '.' && belongsTo(target, playerColor)) {
+          continue;
+        }
+        if (Character.toLowerCase(target) == 'k') {
+          continue;
+        }
+        if (!isLegalMove(board, piece, from, to, target)) {
+          continue;
+        }
+        StringBuilder movedBoard = new StringBuilder(board);
+        movedBoard.setCharAt(from, '.');
+        movedBoard.setCharAt(to, piece);
+        if (!isInCheck(movedBoard.toString(), playerColor)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private boolean isInCheck(String board, String playerColor) {
+    char king = playerColor.equals("白") ? 'K' : 'k';
+    int kingSquare = board.indexOf(String.valueOf(king));
+    if (kingSquare < 0) {
+      return false;
+    }
+
+    for (int from = 0; from < 64; from++) {
+      char piece = board.charAt(from);
+      if (piece == '.' || belongsTo(piece, playerColor)) {
+        continue;
+      }
+      char target = board.charAt(kingSquare);
+      if (isLegalMove(board, piece, from, kingSquare, target)
+          && Character.toLowerCase(piece) != 'p') {
+        return true;
+      }
+      if (Character.toLowerCase(piece) == 'p'
+          && pawnMove(piece, from / 8, from % 8, kingSquare / 8, kingSquare % 8, target, board)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   private void validateBoard(String board) {
     if (board == null || board.length() != 64) {
       throw new IllegalMoveException("盤面が不正です。");
@@ -108,7 +180,7 @@ public class ChessRuleService {
     }
   }
 
-  public record MoveResult(String board, String turn) {
+  public record MoveResult(String board, String turn, String status, String winner, String state) {
   }
 
   public static class IllegalMoveException extends RuntimeException {

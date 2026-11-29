@@ -50,8 +50,10 @@
     <p>担当色: <span th:text="${color}"></span></p>
     <p>手番: <span id="turn" th:text="${#strings.isEmpty(match.turn) ? '白' : match.turn}"></span></p>
     <p>対局状態・勝敗: <span th:text="${match.state}"></span></p>
+    <p id="match-status" role="status"
+      th:text="${#strings.startsWith(match.state, 'CHECKMATE') ? 'チェックメイト' : (#strings.startsWith(match.state, 'CHECK') ? 'チェック' : '対局中')}"></p>
     <div id="board" class="board" role="grid"
-      th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName}">
+      th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName},data-match-state=${match.state}">
     </div>
     <p id="move-error" role="alert"></p>
   </section>

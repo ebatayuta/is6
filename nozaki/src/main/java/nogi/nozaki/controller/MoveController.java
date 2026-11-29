@@ -26,11 +26,18 @@ public class MoveController {
       @RequestParam String playerName, @RequestParam int from, @RequestParam int to) {
     try {
       ChessRuleService.MoveResult result = matchService.move(matchId, playerName, from, to);
-      return ResponseEntity.ok(Map.of("board", result.board(), "turn", result.turn()));
+      return ResponseEntity.ok(Map.of(
+          "board", result.board(),
+          "turn", result.turn(),
+          "status", result.status(),
+          "winner", result.winner(),
+          "state", result.state()));
     } catch (MatchService.MatchNotFoundException exception) {
       return error(HttpStatus.NOT_FOUND, "対局が見つかりません。");
     } catch (MatchService.MatchPlayerMismatchException exception) {
       return error(HttpStatus.FORBIDDEN, "この対局の参加者ではありません。");
+    } catch (MatchService.MatchFinishedException exception) {
+      return error(HttpStatus.CONFLICT, "対局は終了しています。");
     } catch (ChessRuleService.IllegalMoveException exception) {
       return error(HttpStatus.CONFLICT, exception.getMessage());
     }
