@@ -85,6 +85,18 @@ class MoveControllerTest {
         .andExpect(jsonPath("$.turn").value("黒"));
   }
 
+  @Test
+  void finishedMatchRejectsAnyMove() throws Exception {
+    String matchId = createMatch("white-player");
+    jdbcTemplate.update("UPDATE match_info SET state = ? WHERE matchId = ?",
+        "CHECKMATE_WHITE_WIN", matchId);
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "36"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("対局は終了しています。"));
+  }
+
   private String createMatch(String playerName) throws Exception {
     MvcResult result = mockMvc.perform(post("/matches/create").param("playerName", playerName))
         .andReturn();

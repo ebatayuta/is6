@@ -19,6 +19,6 @@ public interface MatchMapper {
   @Update("UPDATE match_info SET black = #{black} WHERE matchId = #{matchId}")
   void updateBlack(Match match);
 
-  @Update("UPDATE match_info SET board = #{board}, turn = #{turn} WHERE matchId = #{matchId}")
-  void updateBoardAndTurn(Match match);
+  @Update("UPDATE match_info SET board = #{board}, turn = #{turn}, state = #{state} WHERE matchId = #{matchId}")
+  void updateBoardTurnAndState(Match match);
 }
