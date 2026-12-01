@@ -9,6 +9,9 @@
     "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚"
   };
   let selectedIndex = null;
+  let movePending = false;
+  let requestVersion = 0;
+  const syncIntervalMs = 1000;
 
   function renderStatus(result) {
     const statusElement = document.getElementById("match-status");
@@ -44,6 +47,49 @@
     }
   }
 
+  function applyMatchState(result) {
+    boardElement.dataset.board = result.board;
+    boardElement.dataset.matchState = result.state;
+    document.getElementById("turn").textContent = result.turn;
+    selectedIndex = null;
+    renderStatus(result);
+    renderBoard();
+  }
+
+  function matchStateChanged(result) {
+    return boardElement.dataset.board !== result.board
+      || boardElement.dataset.matchState !== result.state
+      || document.getElementById("turn").textContent !== result.turn;
+  }
+
+  function syncMatch() {
+    if (movePending) {
+      window.setTimeout(syncMatch, syncIntervalMs);
+      return;
+    }
+
+    const version = requestVersion;
+    const query = new URLSearchParams({ playerName: boardElement.dataset.playerName });
+    fetch(`/matches/${boardElement.dataset.matchId}/sync?${query}`)
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error);
+        }
+        if (version === requestVersion && !movePending && matchStateChanged(result)) {
+          applyMatchState(result);
+        }
+      })
+      .catch(() => {
+        // 通信切断時の通知・復旧はIssue #8の対象外。
+      })
+      .finally(() => {
+        if (!boardElement.dataset.matchState.startsWith("CHECKMATE")) {
+          window.setTimeout(syncMatch, syncIntervalMs);
+        }
+      });
+  }
+
   function selectSquare(index) {
     if (boardElement.dataset.matchState && boardElement.dataset.matchState.startsWith("CHECKMATE")) {
       return;
@@ -60,6 +106,12 @@
   }
 
   function submitMove(from, to) {
+    if (movePending) {
+      return;
+    }
+
+    movePending = true;
+    const version = ++requestVersion;
     const body = new URLSearchParams({
       playerName: boardElement.dataset.playerName,
       from: String(from),
@@ -74,18 +126,19 @@
       if (!response.ok) {
         throw new Error(result.error);
       }
-      boardElement.dataset.board = result.board;
-      boardElement.dataset.matchState = result.state;
-      document.getElementById("turn").textContent = result.turn;
+      if (version === requestVersion) {
+        applyMatchState(result);
+      }
       document.getElementById("move-error").textContent = "";
-      renderStatus(result);
-      renderBoard();
     }).catch((error) => {
       document.getElementById("move-error").textContent = error.message;
       renderBoard();
+    }).finally(() => {
+      movePending = false;
     });
   }
 
   renderStatus();
   renderBoard();
+  window.setTimeout(syncMatch, syncIntervalMs);
 })();
