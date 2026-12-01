@@ -3,6 +3,7 @@ package nogi.nozaki.controller;
 import static org.hamcrest.Matchers.equalTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -85,6 +86,16 @@ class MatchSyncControllerTest {
         .andExpect(jsonPath("$.board", equalTo(INITIAL_BOARD)))
         .andExpect(jsonPath("$.turn", equalTo("白")))
         .andExpect(jsonPath("$.state", equalTo("WAITING")));
+  }
+
+  @Test
+  void matchPageRendersUpdatableMatchStateField() throws Exception {
+    String matchId = createMatch("white-player");
+
+    mockMvc.perform(get("/matches/" + matchId).param("playerName", "white-player"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString(
+            "id=\"match-state\">WAITING</span>")));
   }
 
   @Test

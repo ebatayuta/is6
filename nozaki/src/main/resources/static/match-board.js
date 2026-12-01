@@ -13,7 +13,22 @@
   let requestVersion = 0;
   const syncIntervalMs = 1000;
 
+  function renderMatchState(result) {
+    const stateElement = document.getElementById("match-state");
+    if (!stateElement) {
+      return;
+    }
+
+    const state = result && result.state ? result.state : boardElement.dataset.matchState;
+    const winner = result && result.winner
+      ? result.winner
+      : state && state.includes("WHITE_WIN") ? "白"
+        : state && state.includes("BLACK_WIN") ? "黒" : "";
+    stateElement.textContent = winner ? `${state}（勝者: ${winner}側）` : state;
+  }
+
   function renderStatus(result) {
+    renderMatchState(result);
     const statusElement = document.getElementById("match-status");
     if (!statusElement) {
       return;

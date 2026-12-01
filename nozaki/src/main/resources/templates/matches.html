@@ -49,7 +49,7 @@
     <p>プレイヤー名: <span th:text="${playerName}"></span></p>
     <p>担当色: <span th:text="${color}"></span></p>
     <p>手番: <span id="turn" th:text="${#strings.isEmpty(match.turn) ? '白' : match.turn}"></span></p>
-    <p>対局状態・勝敗: <span th:text="${match.state}"></span></p>
+    <p>対局状態・勝敗: <span id="match-state" th:text="${match.state}"></span></p>
     <p id="match-status" role="status"
       th:text="${#strings.startsWith(match.state, 'CHECKMATE') ? 'チェックメイト' : (#strings.startsWith(match.state, 'CHECK') ? 'チェック' : '対局中')}"></p>
     <div id="board" class="board" role="grid"
