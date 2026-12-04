@@ -75,6 +75,11 @@
     <label>参加時のプレイヤー名 <input type="text" name="playerName" required></label>
     <button type="submit">再参加</button>
   </form>
+  <form th:if="${match == null}" method="post" action="/matches/history">
+    <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    <label>履歴を表示する対戦ID <input type="text" name="matchId" required></label>
+    <button type="submit">履歴を表示</button>
+  </form>
   <script th:if="${match != null}" src="/match-board.js"></script>
 </body>
 

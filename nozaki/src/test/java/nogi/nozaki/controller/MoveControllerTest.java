@@ -83,6 +83,10 @@ class MoveControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.board").value(containsString("P")))
         .andExpect(jsonPath("$.turn").value("黒"));
+
+    Integer historyCount = jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM move_history WHERE matchId = ?", Integer.class, matchId);
+    org.junit.jupiter.api.Assertions.assertEquals(1, historyCount);
   }
 
   @Test

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>対局履歴</title>
+  <style>
+    .board { display: grid; grid-template-columns: repeat(8, 3rem); grid-template-rows: repeat(8, 3rem); }
+    .square { border: 1px solid #777; font-size: 1.8rem; text-align: center; line-height: 3rem; }
+  </style>
+</head>
+<body>
+  <h1>対局履歴</h1>
+
+  <p th:if="${matchNotAvailable}" role="alert">
+    対局が存在しないか、終了していないため履歴を表示できません。対戦ID: <span th:text="${matchId}"></span>
+  </p>
+
+  <section th:if="${match != null}">
+    <p>対戦ID: <span th:text="${match.matchId}"></span></p>
+    <p>勝者: <span th:text="${winner}"></span></p>
+    <p>終了理由: <span th:text="${reason}"></span></p>
+
+    <div id="board" class="board">
+      <span class="square" th:each="piece : ${boardSquares}" th:text="${piece == '.' ? '' : piece}"></span>
+    </div>
+
+    <h2>移動履歴</h2>
+    <ol id="move-history">
+      <li th:each="move : ${moves}">
+        <span th:text="${move.moveOrder}"></span>. 
+        手番: <span th:text="${move.turn}"></span>、
+        移動元: <span th:text="${move.moveFrom}"></span>、
+        移動先: <span th:text="${move.moveTo}"></span>
+      </li>
+    </ol>
+  </section>
+</body>
+</html>

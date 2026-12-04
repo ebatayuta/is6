@@ -75,6 +75,19 @@ public class MatchController {
     return "matches";
   }
 
+  @PostMapping("/matches/history")
+  public String history(@RequestParam String matchId, RedirectAttributes redirectAttributes) {
+    Match match = matchService.findMatch(matchId);
+    if (match == null) {
+      redirectAttributes.addFlashAttribute("error", "対局が見つかりません。");
+    } else if (match.getState() == null || !match.getState().startsWith("CHECKMATE")) {
+      redirectAttributes.addFlashAttribute("error", "対局が終了していないため履歴を表示できません。");
+    } else {
+      return "redirect:/matches/" + matchId + "/history";
+    }
+    return "redirect:/matches";
+  }
+
   private String redirectToMatch(String matchId, String playerName) {
     String location = UriComponentsBuilder.fromPath("/matches/{matchId}")
         .queryParam("playerName", playerName)
