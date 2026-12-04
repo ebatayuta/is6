@@ -6,6 +6,11 @@ import org.springframework.stereotype.Service;
 public class ChessRuleService {
 
   public MoveResult move(String board, String turn, String playerColor, int from, int to) {
+    return move(board, turn, playerColor, from, to, null);
+  }
+
+  public MoveResult move(String board, String turn, String playerColor, int from, int to,
+      String promotion) {
     validateBoard(board);
     validateSquare(from);
     validateSquare(to);
@@ -36,9 +41,14 @@ public class ChessRuleService {
       throw new IllegalMoveException("不正な手です。");
     }
 
+    char movedPiece = piece;
+    if (Character.toLowerCase(piece) == 'p' && isPromotionSquare(piece, to / 8)) {
+      movedPiece = promotionPiece(promotion, playerColor);
+    }
+
     StringBuilder movedBoard = new StringBuilder(board);
     movedBoard.setCharAt(from, '.');
-    movedBoard.setCharAt(to, piece);
+    movedBoard.setCharAt(to, movedPiece);
     String moved = movedBoard.toString();
 
     if (isInCheck(moved, playerColor)) {
@@ -55,6 +65,25 @@ public class ChessRuleService {
       return new MoveResult(moved, nextTurn, "CHECK", "", "CHECK_" + (nextTurn.equals("白") ? "WHITE" : "BLACK"));
     }
     return new MoveResult(moved, nextTurn, "", "", "ONGOING");
+  }
+
+  private boolean isPromotionSquare(char pawn, int row) {
+    return Character.isUpperCase(pawn) ? row == 0 : row == 7;
+  }
+
+  private char promotionPiece(String promotion, String playerColor) {
+    if (promotion == null) {
+      throw new IllegalMoveException("昇格先が不正です。");
+    }
+
+    char piece = switch (promotion) {
+      case "queen" -> 'q';
+      case "rook" -> 'r';
+      case "bishop" -> 'b';
+      case "knight" -> 'n';
+      default -> throw new IllegalMoveException("昇格先が不正です。");
+    };
+    return playerColor.equals("白") ? Character.toUpperCase(piece) : piece;
   }
 
   private boolean isLegalMove(String board, char piece, int from, int to, char target) {
