@@ -21,6 +21,11 @@ public class MatchService {
   }
 
   public ChessRuleService.MoveResult move(String matchId, String playerName, int from, int to) {
+    return move(matchId, playerName, from, to, null);
+  }
+
+  public ChessRuleService.MoveResult move(String matchId, String playerName, int from, int to,
+      String promotion) {
     Match match = findMatch(matchId);
     if (match == null) {
       throw new MatchNotFoundException();
@@ -42,7 +47,7 @@ public class MatchService {
         ? "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR"
         : match.getBoard();
     ChessRuleService.MoveResult result = chessRuleService.move(
-        board, match.getTurn(), playerColor, from, to);
+      board, match.getTurn(), playerColor, from, to, promotion);
     match.setBoard(result.board());
     match.setTurn(result.turn());
     match.setState(result.state());
