@@ -1,11 +1,13 @@
 package nogi.nozaki.service;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
 import nogi.nozaki.model.Match;
 import nogi.nozaki.model.MatchMapper;
+import nogi.nozaki.model.MoveHistory;
 
 @Service
 public class MatchService {
@@ -45,6 +47,8 @@ public class MatchService {
     match.setTurn(result.turn());
     match.setState(result.state());
     matchMapper.updateBoardTurnAndState(match);
+    matchMapper.insertMoveHistory(new MoveHistory(
+        matchId, matchMapper.selectMoveCount(matchId) + 1, playerColor, from, to));
     return result;
   }
 
@@ -85,6 +89,10 @@ public class MatchService {
 
   public Match findMatch(String matchId) {
     return matchMapper.selectByMatchId(matchId);
+  }
+
+  public List<MoveHistory> getMoveHistory(String matchId) {
+    return matchMapper.selectMoveHistory(matchId);
   }
 
   public static class MatchNotFoundException extends RuntimeException {
