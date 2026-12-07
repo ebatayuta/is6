@@ -23,9 +23,11 @@ public class MoveController {
 
   @PostMapping("/matches/{matchId}/move")
   public ResponseEntity<Map<String, String>> move(@PathVariable String matchId,
-      @RequestParam String playerName, @RequestParam int from, @RequestParam int to) {
+      @RequestParam String playerName, @RequestParam int from, @RequestParam int to,
+      @RequestParam(required = false) String promotion) {
     try {
-      ChessRuleService.MoveResult result = matchService.move(matchId, playerName, from, to);
+      ChessRuleService.MoveResult result = matchService.move(
+          matchId, playerName, from, to, promotion);
       return ResponseEntity.ok(Map.of(
           "board", result.board(),
           "turn", result.turn(),

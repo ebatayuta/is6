@@ -90,6 +90,101 @@ class MoveControllerTest {
   }
 
   @Test
+  void whiteCanPromoteToEachAllowedPiece() throws Exception {
+    String[] promotions = {"queen", "rook", "bishop", "knight"};
+    char[] pieces = {'Q', 'R', 'B', 'N'};
+
+    for (int index = 0; index < promotions.length; index++) {
+      String matchId = createMatch("white-player");
+      String board = position(63, 'K', 7, 'k', 8, 'P');
+      savePosition(matchId, board, "白");
+      String expectedBoard = replace(replace(board, 8, '.'), 0, pieces[index]);
+
+      mockMvc.perform(post("/matches/" + matchId + "/move")
+          .param("playerName", "white-player").param("from", "8").param("to", "0")
+          .param("promotion", promotions[index]))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.board").value(expectedBoard))
+          .andExpect(jsonPath("$.turn").value("黒"));
+
+      org.junit.jupiter.api.Assertions.assertEquals(expectedBoard, storedBoard(matchId));
+      org.junit.jupiter.api.Assertions.assertEquals(1, moveCount(matchId));
+    }
+  }
+
+  @Test
+  void blackCanPromoteToEachAllowedPiece() throws Exception {
+    String[] promotions = {"queen", "rook", "bishop", "knight"};
+    char[] pieces = {'q', 'r', 'b', 'n'};
+
+    for (int index = 0; index < promotions.length; index++) {
+      String matchId = createMatch("white-player");
+      matchService.joinMatch(matchId, "black-player");
+      String board = position(0, 'K', 7, 'k', 48, 'p');
+      savePosition(matchId, board, "黒");
+      String expectedBoard = replace(replace(board, 48, '.'), 56, pieces[index]);
+
+      mockMvc.perform(post("/matches/" + matchId + "/move")
+          .param("playerName", "black-player").param("from", "48").param("to", "56")
+          .param("promotion", promotions[index]))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.board").value(expectedBoard))
+          .andExpect(jsonPath("$.turn").value("白"));
+
+      org.junit.jupiter.api.Assertions.assertEquals(expectedBoard, storedBoard(matchId));
+      org.junit.jupiter.api.Assertions.assertEquals(1, moveCount(matchId));
+    }
+  }
+
+  @Test
+  void missingOrUnsupportedPromotionDoesNotChangeMatchOrHistory() throws Exception {
+    for (String promotion : new String[] {null, "king", "", "P"}) {
+      String matchId = createMatch("white-player");
+      String board = position(63, 'K', 7, 'k', 8, 'P');
+      savePosition(matchId, board, "白");
+
+      var request = post("/matches/" + matchId + "/move")
+          .param("playerName", "white-player").param("from", "8").param("to", "0");
+      if (promotion != null) {
+        request.param("promotion", promotion);
+      }
+
+      mockMvc.perform(request)
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.error").value("昇格先が不正です。"));
+
+      org.junit.jupiter.api.Assertions.assertEquals(board, storedBoard(matchId));
+      org.junit.jupiter.api.Assertions.assertEquals("白", storedTurn(matchId));
+      org.junit.jupiter.api.Assertions.assertEquals("WAITING", storedState(matchId));
+      org.junit.jupiter.api.Assertions.assertEquals(0, moveCount(matchId));
+    }
+  }
+
+  @Test
+  void promotedQueenCanCheckAndMoveAgain() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    String board = position(63, 'K', 7, 'k', 8, 'P');
+    savePosition(matchId, board, "白");
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "8").param("to", "0")
+        .param("promotion", "queen"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CHECK"))
+        .andExpect(jsonPath("$.state").value("CHECK_BLACK"));
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "black-player").param("from", "7").param("to", "14"))
+        .andExpect(status().isOk());
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "0").param("to", "8"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(containsString("Q")));
+  }
+
+  @Test
   void finishedMatchRejectsAnyMove() throws Exception {
     String matchId = createMatch("white-player");
     jdbcTemplate.update("UPDATE match_info SET state = ? WHERE matchId = ?",
@@ -112,5 +207,36 @@ class MoveControllerTest {
     StringBuilder result = new StringBuilder(board);
     result.setCharAt(index, piece);
     return result.toString();
+  }
+
+  private String position(int firstIndex, char firstPiece, int secondIndex, char secondPiece,
+      int thirdIndex, char thirdPiece) {
+    return replace(replace(replace(".".repeat(64), firstIndex, firstPiece), secondIndex,
+        secondPiece), thirdIndex, thirdPiece);
+  }
+
+  private void savePosition(String matchId, String board, String turn) {
+    jdbcTemplate.update("UPDATE match_info SET board = ?, turn = ? WHERE matchId = ?",
+        board, turn, matchId);
+  }
+
+  private String storedBoard(String matchId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT board FROM match_info WHERE matchId = ?", String.class, matchId);
+  }
+
+  private String storedTurn(String matchId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT turn FROM match_info WHERE matchId = ?", String.class, matchId);
+  }
+
+  private String storedState(String matchId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT state FROM match_info WHERE matchId = ?", String.class, matchId);
+  }
+
+  private int moveCount(String matchId) {
+    return jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM move_history WHERE matchId = ?", Integer.class, matchId);
   }
 }
