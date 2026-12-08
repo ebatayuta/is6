@@ -90,6 +90,64 @@ class MoveControllerTest {
   }
 
   @Test
+  void enPassantUpdatesBoardForBothPlayersAndRecordsActualMoveSquares() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    String board = replace(position(60, 'K', 4, 'k', 28, 'P'), 27, 'p');
+    savePosition(matchId, board, "白");
+    insertMoveHistory(matchId, 1, "黒", 11, 27);
+    String expectedBoard = replace(replace(replace(board, 28, '.'), 27, '.'), 19, 'P');
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "28").param("to", "19"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard))
+        .andExpect(jsonPath("$.turn").value("黒"));
+
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "white-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard));
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "black-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard));
+
+    org.junit.jupiter.api.Assertions.assertEquals(expectedBoard, storedBoard(matchId));
+    var history = matchService.getMoveHistory(matchId);
+    org.junit.jupiter.api.Assertions.assertEquals(2, history.size());
+    org.junit.jupiter.api.Assertions.assertEquals(28, history.get(1).getMoveFrom());
+    org.junit.jupiter.api.Assertions.assertEquals(19, history.get(1).getMoveTo());
+  }
+
+  @Test
+  void expiredEnPassantIsRejectedWithoutChangingMatchOrHistory() throws Exception {
+    String matchId = createMatch("white-player");
+    String board = ".".repeat(64);
+    board = replace(board, 60, 'K');
+    board = replace(board, 4, 'k');
+    board = replace(board, 28, 'P');
+    board = replace(board, 27, 'p');
+    board = replace(board, 44, 'P');
+    board = replace(board, 20, 'p');
+    savePosition(matchId, board, "白");
+    insertMoveHistory(matchId, 1, "黒", 11, 27);
+    insertMoveHistory(matchId, 2, "白", 52, 44);
+    insertMoveHistory(matchId, 3, "黒", 12, 20);
+
+    assertRejectedMoveLeavesMatchUnchanged(matchId, board, 28, 19, 3);
+  }
+
+  @Test
+  void enPassantIsRejectedWhenPawnsAreNotAdjacentWithoutChangingMatchOrHistory()
+      throws Exception {
+    String matchId = createMatch("white-player");
+    String board = replace(position(60, 'K', 4, 'k', 29, 'P'), 27, 'p');
+    savePosition(matchId, board, "白");
+    insertMoveHistory(matchId, 1, "黒", 11, 27);
+
+    assertRejectedMoveLeavesMatchUnchanged(matchId, board, 29, 20, 1);
+  }
+
+  @Test
   void whiteCanPromoteToEachAllowedPiece() throws Exception {
     String[] promotions = {"queen", "rook", "bishop", "knight"};
     char[] pieces = {'Q', 'R', 'B', 'N'};
@@ -218,6 +276,27 @@ class MoveControllerTest {
   private void savePosition(String matchId, String board, String turn) {
     jdbcTemplate.update("UPDATE match_info SET board = ?, turn = ? WHERE matchId = ?",
         board, turn, matchId);
+  }
+
+  private void insertMoveHistory(String matchId, int moveOrder, String turn, int moveFrom,
+      int moveTo) {
+    jdbcTemplate.update(
+        "INSERT INTO move_history (matchId, moveOrder, turn, moveFrom, moveTo) VALUES (?, ?, ?, ?, ?)",
+        matchId, moveOrder, turn, moveFrom, moveTo);
+  }
+
+  private void assertRejectedMoveLeavesMatchUnchanged(String matchId, String board, int from,
+      int to, int expectedHistoryCount) throws Exception {
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", String.valueOf(from))
+        .param("to", String.valueOf(to)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("不正な手です。"));
+
+    org.junit.jupiter.api.Assertions.assertEquals(board, storedBoard(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("白", storedTurn(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("WAITING", storedState(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals(expectedHistoryCount, moveCount(matchId));
   }
 
   private String storedBoard(String matchId) {

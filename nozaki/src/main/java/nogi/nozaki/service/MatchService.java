@@ -46,8 +46,10 @@ public class MatchService {
     String board = match.getBoard().isEmpty()
         ? "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR"
         : match.getBoard();
+    List<MoveHistory> moveHistory = matchMapper.selectMoveHistory(matchId);
+    MoveHistory previousMove = moveHistory.isEmpty() ? null : moveHistory.get(moveHistory.size() - 1);
     ChessRuleService.MoveResult result = chessRuleService.move(
-      board, match.getTurn(), playerColor, from, to, promotion);
+      board, match.getTurn(), playerColor, from, to, promotion, previousMove);
     match.setBoard(result.board());
     match.setTurn(result.turn());
     match.setState(result.state());
