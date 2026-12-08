@@ -2,6 +2,8 @@ package nogi.nozaki.service;
 
 import org.springframework.stereotype.Service;
 
+import nogi.nozaki.model.MoveHistory;
+
 @Service
 public class ChessRuleService {
 
@@ -11,6 +13,11 @@ public class ChessRuleService {
 
   public MoveResult move(String board, String turn, String playerColor, int from, int to,
       String promotion) {
+    return move(board, turn, playerColor, from, to, promotion, null);
+  }
+
+  public MoveResult move(String board, String turn, String playerColor, int from, int to,
+      String promotion, MoveHistory previousMove) {
     validateBoard(board);
     validateSquare(from);
     validateSquare(to);
@@ -37,7 +44,8 @@ public class ChessRuleService {
     if (Character.toLowerCase(target) == 'k') {
       throw new IllegalMoveException("王を直接取ることはできません。");
     }
-    if (!isLegalMove(board, piece, from, to, target)) {
+    boolean enPassant = isEnPassantMove(board, piece, playerColor, from, to, target, previousMove);
+    if (!isLegalMove(board, piece, from, to, target) && !enPassant) {
       throw new IllegalMoveException("不正な手です。");
     }
 
@@ -48,6 +56,9 @@ public class ChessRuleService {
 
     StringBuilder movedBoard = new StringBuilder(board);
     movedBoard.setCharAt(from, '.');
+    if (enPassant) {
+      movedBoard.setCharAt(from / 8 * 8 + to % 8, '.');
+    }
     movedBoard.setCharAt(to, movedPiece);
     String moved = movedBoard.toString();
 
@@ -57,7 +68,8 @@ public class ChessRuleService {
 
     String nextTurn = playerColor.equals("白") ? "黒" : "白";
     if (isInCheck(moved, nextTurn)) {
-      if (!hasLegalMove(moved, nextTurn)) {
+      MoveHistory currentMove = new MoveHistory(null, 0, playerColor, from, to);
+      if (!hasLegalMove(moved, nextTurn, currentMove)) {
         String winner = playerColor;
         String state = "CHECKMATE_" + (winner.equals("白") ? "WHITE_WIN" : "BLACK_WIN");
         return new MoveResult(moved, nextTurn, "CHECKMATE", winner, state);
@@ -125,6 +137,49 @@ public class ChessRuleService {
         && !belongsTo(target, Character.isUpperCase(piece) ? "白" : "黒");
   }
 
+  private boolean isEnPassantMove(String board, char piece, String playerColor, int from, int to,
+      char target, MoveHistory previousMove) {
+    if (Character.toLowerCase(piece) != 'p' || target != '.' || previousMove == null) {
+      return false;
+    }
+
+    String opponentColor = playerColor.equals("白") ? "黒" : "白";
+    if (!opponentColor.equals(previousMove.getTurn())) {
+      return false;
+    }
+
+    int fromRow = from / 8;
+    int fromColumn = from % 8;
+    int toRow = to / 8;
+    int toColumn = to % 8;
+    int direction = playerColor.equals("白") ? -1 : 1;
+    int enPassantRow = playerColor.equals("白") ? 3 : 4;
+    if (fromRow != enPassantRow || toRow != fromRow + direction
+        || Math.abs(toColumn - fromColumn) != 1) {
+      return false;
+    }
+
+    int previousFrom = previousMove.getMoveFrom();
+    int previousTo = previousMove.getMoveTo();
+    if (previousFrom < 0 || previousFrom >= 64 || previousTo < 0 || previousTo >= 64) {
+      return false;
+    }
+
+    int opponentDirection = opponentColor.equals("白") ? -1 : 1;
+    int opponentStartRow = opponentColor.equals("白") ? 6 : 1;
+    int previousFromRow = previousFrom / 8;
+    int previousToRow = previousTo / 8;
+    if (previousFromRow != opponentStartRow
+        || previousToRow != previousFromRow + opponentDirection * 2
+        || previousFrom % 8 != previousTo % 8
+        || previousTo != fromRow * 8 + toColumn) {
+      return false;
+    }
+
+    char opponentPawn = opponentColor.equals("白") ? 'P' : 'p';
+    return board.charAt(previousTo) == opponentPawn && board.charAt(previousFrom) == '.';
+  }
+
   private boolean pathIsClear(String board, int from, int to) {
     int rowStep = Integer.compare(to / 8, from / 8);
     int columnStep = Integer.compare(to % 8, from % 8);
@@ -144,7 +199,7 @@ public class ChessRuleService {
     return playerColor.equals("白") == Character.isUpperCase(piece);
   }
 
-  private boolean hasLegalMove(String board, String playerColor) {
+  private boolean hasLegalMove(String board, String playerColor, MoveHistory previousMove) {
     for (int from = 0; from < 64; from++) {
       char piece = board.charAt(from);
       if (piece == '.' || !belongsTo(piece, playerColor)) {
@@ -158,11 +213,16 @@ public class ChessRuleService {
         if (Character.toLowerCase(target) == 'k') {
           continue;
         }
-        if (!isLegalMove(board, piece, from, to, target)) {
+        boolean enPassant = isEnPassantMove(board, piece, playerColor, from, to, target,
+            previousMove);
+        if (!isLegalMove(board, piece, from, to, target) && !enPassant) {
           continue;
         }
         StringBuilder movedBoard = new StringBuilder(board);
         movedBoard.setCharAt(from, '.');
+        if (enPassant) {
+          movedBoard.setCharAt(from / 8 * 8 + to % 8, '.');
+        }
         movedBoard.setCharAt(to, piece);
         if (!isInCheck(movedBoard.toString(), playerColor)) {
           return true;
