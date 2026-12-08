@@ -8,7 +8,9 @@
     "P": "♙", "N": "♘", "B": "♗", "R": "♖", "Q": "♕", "K": "♔",
     "p": "♟", "n": "♞", "b": "♝", "r": "♜", "q": "♛", "k": "♚"
   };
+  const promotionDialog = document.getElementById("promotion-dialog");
   let selectedIndex = null;
+  let pendingPromotionMove = null;
   let movePending = false;
   let requestVersion = 0;
   const syncIntervalMs = 1000;
@@ -117,10 +119,45 @@
 
     const from = selectedIndex;
     selectedIndex = null;
+    if (isPromotionMove(from, index)) {
+      pendingPromotionMove = { from, to: index };
+      promotionDialog.showModal();
+      return;
+    }
     submitMove(from, index);
   }
 
-  function submitMove(from, to) {
+  function isPromotionMove(from, to) {
+    const piece = boardElement.dataset.board[from];
+    return (piece === "P" && to < 8) || (piece === "p" && to >= 56);
+  }
+
+  function cancelPromotion() {
+    pendingPromotionMove = null;
+    if (promotionDialog.open) {
+      promotionDialog.close();
+    }
+    renderBoard();
+  }
+
+  promotionDialog.querySelectorAll("[data-promotion]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const move = pendingPromotionMove;
+      pendingPromotionMove = null;
+      promotionDialog.close();
+      if (move) {
+        submitMove(move.from, move.to, button.dataset.promotion);
+      }
+    });
+  });
+  promotionDialog.querySelector("[data-promotion-cancel]")
+    .addEventListener("click", cancelPromotion);
+  promotionDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    cancelPromotion();
+  });
+
+  function submitMove(from, to, promotion) {
     if (movePending) {
       return;
     }
@@ -132,6 +169,9 @@
       from: String(from),
       to: String(to)
     });
+    if (promotion) {
+      body.set("promotion", promotion);
+    }
     fetch(`/matches/${boardElement.dataset.matchId}/move`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
