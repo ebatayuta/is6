@@ -130,6 +130,21 @@ class MatchControllerTest {
     }
 
     @Test
+    void matchPagePassesPlayerColorToBoardForWhiteAndBlack() throws Exception {
+        MvcResult createResult = mockMvc.perform(post("/matches/create").param("playerName", "white-player"))
+                .andReturn();
+        String matchId = matchIdFromRedirect(createResult.getResponse().getRedirectedUrl());
+        mockMvc.perform(post("/matches/join").param("matchId", matchId).param("playerName", "black-player"));
+
+        mockMvc.perform(get("/matches/" + matchId).param("playerName", "white-player"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-player-color=\"白\"")));
+        mockMvc.perform(get("/matches/" + matchId).param("playerName", "black-player"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-player-color=\"黒\"")));
+    }
+
+    @Test
     void matchPageShowsPromotionChoicesAndCancelForWhiteAndBlackPlayers() throws Exception {
         MvcResult createResult = mockMvc.perform(post("/matches/create").param("playerName", "white-player"))
                 .andReturn();

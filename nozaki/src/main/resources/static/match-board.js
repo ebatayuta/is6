@@ -50,8 +50,10 @@
   function renderBoard() {
     boardElement.replaceChildren();
     const board = boardElement.dataset.board;
+    const blackPerspective = boardElement.dataset.playerColor === "黒";
     const finished = boardElement.dataset.matchState && boardElement.dataset.matchState.startsWith("CHECKMATE");
-    for (let index = 0; index < board.length; index += 1) {
+    for (let displayIndex = 0; displayIndex < board.length; displayIndex += 1) {
+      const index = blackPerspective ? board.length - 1 - displayIndex : displayIndex;
       const square = document.createElement("button");
       square.type = "button";
       square.className = "square";
