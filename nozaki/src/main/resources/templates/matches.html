@@ -56,6 +56,15 @@
       th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName},data-match-state=${match.state}">
     </div>
     <p id="move-error" role="alert"></p>
+    <dialog id="promotion-dialog" aria-labelledby="promotion-title">
+      <h2 id="promotion-title">昇格する駒を選択</h2>
+      <p>ポーンの昇格先を選んでください。</p>
+      <button type="button" data-promotion="queen">クイーン</button>
+      <button type="button" data-promotion="rook">ルーク</button>
+      <button type="button" data-promotion="bishop">ビショップ</button>
+      <button type="button" data-promotion="knight">ナイト</button>
+      <button type="button" data-promotion-cancel>キャンセル</button>
+    </dialog>
   </section>
   <p th:if="${error}" th:text="${error}"></p>
   <form th:if="${match == null}" method="post" action="/matches/create">

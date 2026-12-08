@@ -129,6 +129,25 @@ class MatchControllerTest {
                         "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR")));
     }
 
+    @Test
+    void matchPageShowsPromotionChoicesAndCancelForWhiteAndBlackPlayers() throws Exception {
+        MvcResult createResult = mockMvc.perform(post("/matches/create").param("playerName", "white-player"))
+                .andReturn();
+        String matchId = matchIdFromRedirect(createResult.getResponse().getRedirectedUrl());
+        mockMvc.perform(post("/matches/join").param("matchId", matchId).param("playerName", "black-player"));
+
+        for (String playerName : new String[] {"white-player", "black-player"}) {
+            mockMvc.perform(get("/matches/" + matchId).param("playerName", playerName))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("id=\"promotion-dialog\"")))
+                    .andExpect(content().string(containsString("data-promotion=\"queen\"")))
+                    .andExpect(content().string(containsString("data-promotion=\"rook\"")))
+                    .andExpect(content().string(containsString("data-promotion=\"bishop\"")))
+                    .andExpect(content().string(containsString("data-promotion=\"knight\"")))
+                    .andExpect(content().string(containsString("data-promotion-cancel")));
+        }
+    }
+
   @Test
   void secondPlayerJoinsAsBlack() throws Exception {
     MvcResult createResult = mockMvc.perform(post("/matches/create").param("playerName", "white-player"))
