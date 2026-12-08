@@ -53,7 +53,7 @@
     <p id="match-status" role="status"
       th:text="${#strings.startsWith(match.state, 'CHECKMATE') ? 'チェックメイト' : (#strings.startsWith(match.state, 'CHECK') ? 'チェック' : '対局中')}"></p>
     <div id="board" class="board" role="grid"
-      th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName},data-match-state=${match.state}">
+      th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName},data-player-color=${color},data-match-state=${match.state}">
     </div>
     <p id="move-error" role="alert"></p>
     <dialog id="promotion-dialog" aria-labelledby="promotion-title">
