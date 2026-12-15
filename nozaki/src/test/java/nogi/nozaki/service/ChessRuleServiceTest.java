@@ -113,6 +113,103 @@ class ChessRuleServiceTest {
         () -> chessRuleService.move(board, "白", "白", 30, 21, null, previousMove));
   }
 
+  @Test
+  void whiteCanCastleKingsideAndMovesKingAndRook() {
+    String board = replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'), 4, 'k');
+
+    ChessRuleService.MoveResult result = chessRuleService.move(
+        board, "白", "白", 60, 62, null, null, null);
+
+    assertEquals('.', result.board().charAt(60));
+    assertEquals('K', result.board().charAt(62));
+    assertEquals('.', result.board().charAt(63));
+    assertEquals('R', result.board().charAt(61));
+  }
+
+  @Test
+  void blackCanCastleQueensideAndMovesKingAndRook() {
+    String board = replace(replace(replace(".".repeat(64), 4, 'k'), 0, 'r'), 60, 'K');
+
+    ChessRuleService.MoveResult result = chessRuleService.move(
+        board, "黒", "黒", 4, 2, null, null, null);
+
+    assertEquals('.', result.board().charAt(4));
+    assertEquals('k', result.board().charAt(2));
+    assertEquals('.', result.board().charAt(0));
+    assertEquals('r', result.board().charAt(3));
+  }
+
+  @Test
+  void castlingIsRejectedWhenKingOrRookHasMoved() {
+    String board = replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'), 4, 'k');
+
+    MoveHistory kingMoved = new MoveHistory("match", 1, "白", 60, 52);
+    MoveHistory rookMoved = new MoveHistory("match", 1, "白", 63, 55);
+
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(board, "白", "白", 60, 62, null, null,
+            java.util.List.of(kingMoved)));
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(board, "白", "白", 60, 62, null, null,
+            java.util.List.of(rookMoved)));
+  }
+
+  @Test
+  void castlingIsRejectedWhenKingIsInCheck() {
+    String board = replace(replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'),
+        4, 'k'), 62, 'r');
+
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(board, "白", "白", 60, 62, null, null, null));
+  }
+
+  @Test
+  void castlingIsRejectedWhenTransitOrDestinationIsAttacked() {
+    String transitAttack = replace(replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'),
+        4, 'k'), 13, 'r');
+
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(transitAttack, "白", "白", 60, 62, null, null, null));
+
+    String destinationAttack = replace(replace(replace(replace(".".repeat(64), 60, 'K'),
+        63, 'R'), 4, 'k'), 6, 'r');
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(destinationAttack, "白", "白", 60, 62, null, null, null));
+  }
+
+  @Test
+  void castlingIsRejectedWhenQueensidePathIsBlocked() {
+    String board = replace(replace(replace(replace(".".repeat(64), 60, 'K'), 56, 'R'),
+        57, 'N'), 4, 'k');
+
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(board, "白", "白", 60, 58, null, null, null));
+  }
+
+  @Test
+  void castlingIsRejectedWhenKingOrRookHasMovedToOriginalSquare() {
+    String board = replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'), 4, 'k');
+    MoveHistory rookMovedBack = new MoveHistory("match", 2, "白", 55, 63);
+
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.move(board, "白", "白", 60, 62, null, null,
+            java.util.List.of(rookMovedBack)));
+  }
+
+  @Test
+  void nextMoveUsesBoardAfterCastling() {
+    String board = replace(replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'),
+        4, 'k'), 12, 'p');
+
+    ChessRuleService.MoveResult castled = chessRuleService.move(
+        board, "白", "白", 60, 62, null, null, null);
+    ChessRuleService.MoveResult nextMove = chessRuleService.move(
+        castled.board(), castled.turn(), "黒", 12, 28);
+
+    assertEquals('.', nextMove.board().charAt(12));
+    assertEquals('p', nextMove.board().charAt(28));
+  }
+
   private String replace(String board, int index, char piece) {
     StringBuilder result = new StringBuilder(board);
     result.setCharAt(index, piece);

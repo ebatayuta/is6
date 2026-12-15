@@ -254,6 +254,51 @@ class MoveControllerTest {
         .andExpect(jsonPath("$.error").value("対局は終了しています。"));
   }
 
+  @Test
+  void whiteCanCastleKingsideAndBothPlayersReceiveUpdatedBoard() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    String board = replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'), 4, 'k');
+    savePosition(matchId, board, "白");
+    String expectedBoard = replace(replace(replace(board, 60, '.'), 63, '.'), 62, 'K');
+    expectedBoard = replace(expectedBoard, 61, 'R');
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "60").param("to", "62"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard))
+        .andExpect(jsonPath("$.turn").value("黒"));
+
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "white-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard));
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "black-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard));
+
+    org.junit.jupiter.api.Assertions.assertEquals(expectedBoard, storedBoard(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("黒", storedTurn(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals(1, moveCount(matchId));
+  }
+
+  @Test
+  void castlingByMovedRookDoesNotChangeMatchOrHistory() throws Exception {
+    String matchId = createMatch("white-player");
+    String board = replace(replace(replace(".".repeat(64), 60, 'K'), 63, 'R'), 4, 'k');
+    savePosition(matchId, board, "白");
+    insertMoveHistory(matchId, 1, "白", 63, 55);
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "60").param("to", "62"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("不正な手です。"));
+
+    org.junit.jupiter.api.Assertions.assertEquals(board, storedBoard(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("白", storedTurn(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("WAITING", storedState(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals(1, moveCount(matchId));
+  }
+
   private String createMatch(String playerName) throws Exception {
     MvcResult result = mockMvc.perform(post("/matches/create").param("playerName", playerName))
         .andReturn();

@@ -1,5 +1,7 @@
 package nogi.nozaki.service;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 
 import nogi.nozaki.model.MoveHistory;
@@ -18,6 +20,11 @@ public class ChessRuleService {
 
   public MoveResult move(String board, String turn, String playerColor, int from, int to,
       String promotion, MoveHistory previousMove) {
+    return move(board, turn, playerColor, from, to, promotion, previousMove, null);
+  }
+
+  public MoveResult move(String board, String turn, String playerColor, int from, int to,
+      String promotion, MoveHistory previousMove, List<MoveHistory> moveHistory) {
     validateBoard(board);
     validateSquare(from);
     validateSquare(to);
@@ -44,23 +51,35 @@ public class ChessRuleService {
     if (Character.toLowerCase(target) == 'k') {
       throw new IllegalMoveException("王を直接取ることはできません。");
     }
-    boolean enPassant = isEnPassantMove(board, piece, playerColor, from, to, target, previousMove);
-    if (!isLegalMove(board, piece, from, to, target) && !enPassant) {
-      throw new IllegalMoveException("不正な手です。");
-    }
 
-    char movedPiece = piece;
-    if (Character.toLowerCase(piece) == 'p' && isPromotionSquare(piece, to / 8)) {
-      movedPiece = promotionPiece(promotion, playerColor);
-    }
+    boolean castling = Character.toLowerCase(piece) == 'k'
+        && Math.abs(to % 8 - from % 8) == 2
+        && to / 8 == from / 8;
+    String moved;
+    char movedPiece;
+    if (castling) {
+      validateCastling(board, playerColor, from, to, moveHistory);
+      moved = buildCastlingBoard(board, playerColor, from, to);
+      movedPiece = board.charAt(from);
+    } else {
+      boolean enPassant = isEnPassantMove(board, piece, playerColor, from, to, target, previousMove);
+      if (!isLegalMove(board, piece, from, to, target) && !enPassant) {
+        throw new IllegalMoveException("不正な手です。");
+      }
 
-    StringBuilder movedBoard = new StringBuilder(board);
-    movedBoard.setCharAt(from, '.');
-    if (enPassant) {
-      movedBoard.setCharAt(from / 8 * 8 + to % 8, '.');
+      movedPiece = piece;
+      if (Character.toLowerCase(piece) == 'p' && isPromotionSquare(piece, to / 8)) {
+        movedPiece = promotionPiece(promotion, playerColor);
+      }
+
+      StringBuilder movedBoard = new StringBuilder(board);
+      movedBoard.setCharAt(from, '.');
+      if (enPassant) {
+        movedBoard.setCharAt(from / 8 * 8 + to % 8, '.');
+      }
+      movedBoard.setCharAt(to, movedPiece);
+      moved = movedBoard.toString();
     }
-    movedBoard.setCharAt(to, movedPiece);
-    String moved = movedBoard.toString();
 
     if (isInCheck(moved, playerColor)) {
       throw new IllegalMoveException("自分の王がチェックされています。");
@@ -267,6 +286,86 @@ public class ChessRuleService {
     if (square < 0 || square >= 64) {
       throw new IllegalMoveException("盤面の範囲外です。");
     }
+  }
+
+  private void validateCastling(String board, String playerColor, int from, int to,
+      List<MoveHistory> moveHistory) {
+    int kingSquare = playerColor.equals("白") ? 60 : 4;
+    boolean kingside = to == kingSquare + 2;
+    boolean queenside = to == kingSquare - 2;
+    if (from != kingSquare || (!kingside && !queenside)) {
+      throw new IllegalMoveException("不正な手です。");
+    }
+
+    int rookSquare = playerColor.equals("白")
+        ? (kingside ? 63 : 56)
+        : (kingside ? 7 : 0);
+    char rook = playerColor.equals("白")
+        ? (kingside ? 'R' : 'R')
+        : (kingside ? 'r' : 'r');
+    if (board.charAt(rookSquare) != rook) {
+      throw new IllegalMoveException("不正な手です。");
+    }
+
+    if (moveHistory != null) {
+      for (MoveHistory move : moveHistory) {
+        if (move.getMoveFrom() == kingSquare || move.getMoveFrom() == rookSquare
+            || move.getMoveTo() == kingSquare || move.getMoveTo() == rookSquare) {
+          throw new IllegalMoveException("不正な手です。");
+        }
+      }
+    }
+
+    int firstEmpty = kingside ? kingSquare + 1 : kingSquare - 1;
+    int lastEmpty = kingside ? kingSquare + 1 : kingSquare - 3;
+    int step = kingside ? 1 : -1;
+    for (int square = firstEmpty; step > 0 ? square <= to : square >= lastEmpty;
+        square += step) {
+      if (board.charAt(square) != '.') {
+        throw new IllegalMoveException("不正な手です。");
+      }
+    }
+
+    if (isInCheck(board, playerColor)) {
+      throw new IllegalMoveException("キングがチェック中です。");
+    }
+
+    int transitSquare = kingSquare + (kingside ? 1 : -1);
+    String transitBoard = buildKingTransitBoard(board, playerColor, kingSquare, transitSquare);
+    if (isInCheck(transitBoard, playerColor)) {
+      throw new IllegalMoveException("通過マスが攻撃されています。");
+    }
+
+    String finalBoard = buildCastlingBoard(board, playerColor, kingSquare, to);
+    if (isInCheck(finalBoard, playerColor)) {
+      throw new IllegalMoveException("到着マスが攻撃されています。");
+    }
+  }
+
+  private String buildKingTransitBoard(String board, String playerColor, int kingSquare,
+      int transitSquare) {
+    char king = playerColor.equals("白") ? 'K' : 'k';
+    StringBuilder result = new StringBuilder(board);
+    result.setCharAt(kingSquare, '.');
+    result.setCharAt(transitSquare, king);
+    return result.toString();
+  }
+
+  private String buildCastlingBoard(String board, String playerColor, int kingFrom, int kingTo) {
+    boolean kingside = kingTo > kingFrom;
+    int rookFrom = playerColor.equals("白")
+        ? (kingside ? 63 : 56)
+        : (kingside ? 7 : 0);
+    int rookTo = kingFrom + (kingside ? 1 : -1);
+    char king = playerColor.equals("白") ? 'K' : 'k';
+    char rook = playerColor.equals("白") ? 'R' : 'r';
+
+    StringBuilder result = new StringBuilder(board);
+    result.setCharAt(kingFrom, '.');
+    result.setCharAt(rookFrom, '.');
+    result.setCharAt(kingTo, king);
+    result.setCharAt(rookTo, rook);
+    return result.toString();
   }
 
   public record MoveResult(String board, String turn, String status, String winner, String state) {
