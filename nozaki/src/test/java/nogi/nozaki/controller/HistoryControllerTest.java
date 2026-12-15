@@ -66,6 +66,28 @@ class HistoryControllerTest {
         .andExpect(redirectedUrl("/matches"));
   }
 
+  @Test
+  void stalemateMatchHistoryShowsDrawAndStalemateReason() throws Exception {
+    String matchId = createMatch();
+    jdbcTemplate.update("UPDATE match_info SET board = ?, turn = ?, state = ? WHERE matchId = ?",
+        "stalemate-board", "黒", "STALEMATE_DRAW", matchId);
+    jdbcTemplate.update("INSERT INTO move_history (matchId, moveOrder, turn, moveFrom, moveTo) VALUES (?, ?, ?, ?, ?)",
+        matchId, 1, "白", 52, 36);
+
+    mockMvc.perform(post("/matches/history").param("matchId", matchId))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/matches/" + matchId + "/history"));
+
+    mockMvc.perform(get("/matches/" + matchId + "/history"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("勝者")))
+        .andExpect(content().string(containsString("引き分け")))
+        .andExpect(content().string(containsString("終了理由")))
+        .andExpect(content().string(containsString("ステイルメイト")))
+        .andExpect(content().string(containsString("移動元: <span>52</span>")))
+        .andExpect(content().string(containsString("移動先: <span>36</span>")));
+  }
+
   private String createMatch() throws Exception {
     MvcResult result = mockMvc.perform(post("/matches/create").param("playerName", "white-player"))
         .andReturn();

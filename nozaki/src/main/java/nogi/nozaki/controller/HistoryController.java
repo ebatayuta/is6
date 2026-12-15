@@ -24,7 +24,8 @@ public class HistoryController {
   public String history(@PathVariable String matchId, Model model) {
     Match match = matchService.findMatch(matchId);
     if (match == null || match.getState() == null
-        || !match.getState().startsWith("CHECKMATE")) {
+        || (!match.getState().startsWith("CHECKMATE")
+            && !match.getState().equals("STALEMATE_DRAW"))) {
       model.addAttribute("matchNotAvailable", true);
       model.addAttribute("matchId", matchId);
       return "history";
@@ -37,8 +38,12 @@ public class HistoryController {
       boardSquares.add(String.valueOf(square));
     }
     model.addAttribute("boardSquares", boardSquares);
-    model.addAttribute("winner", match.getState().endsWith("WHITE_WIN") ? "白" : "黒");
-    model.addAttribute("reason", "チェックメイト");
+    model.addAttribute("winner", "STALEMATE_DRAW".equals(match.getState())
+        ? "引き分け"
+        : (match.getState().endsWith("WHITE_WIN") ? "白" : "黒"));
+    model.addAttribute("reason", "STALEMATE_DRAW".equals(match.getState())
+        ? "ステイルメイト"
+        : "チェックメイト");
     return "history";
   }
 }
