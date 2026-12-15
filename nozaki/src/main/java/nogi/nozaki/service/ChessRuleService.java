@@ -88,12 +88,15 @@ public class ChessRuleService {
     String nextTurn = playerColor.equals("白") ? "黒" : "白";
     if (isInCheck(moved, nextTurn)) {
       MoveHistory currentMove = new MoveHistory(null, 0, playerColor, from, to);
-      if (!hasLegalMove(moved, nextTurn, currentMove)) {
+      if (!hasLegalMove(moved, nextTurn, currentMove, moveHistory)) {
         String winner = playerColor;
         String state = "CHECKMATE_" + (winner.equals("白") ? "WHITE_WIN" : "BLACK_WIN");
         return new MoveResult(moved, nextTurn, "CHECKMATE", winner, state);
       }
       return new MoveResult(moved, nextTurn, "CHECK", "", "CHECK_" + (nextTurn.equals("白") ? "WHITE" : "BLACK"));
+    }
+    if (!hasLegalMove(moved, nextTurn, new MoveHistory(null, 0, playerColor, from, to), moveHistory)) {
+      return new MoveResult(moved, nextTurn, "STALEMATE", "", "STALEMATE_DRAW");
     }
     return new MoveResult(moved, nextTurn, "", "", "ONGOING");
   }
@@ -218,7 +221,8 @@ public class ChessRuleService {
     return playerColor.equals("白") == Character.isUpperCase(piece);
   }
 
-  private boolean hasLegalMove(String board, String playerColor, MoveHistory previousMove) {
+  private boolean hasLegalMove(String board, String playerColor, MoveHistory previousMove,
+      List<MoveHistory> moveHistory) {
     for (int from = 0; from < 64; from++) {
       char piece = board.charAt(from);
       if (piece == '.' || !belongsTo(piece, playerColor)) {
@@ -232,6 +236,19 @@ public class ChessRuleService {
         if (Character.toLowerCase(target) == 'k') {
           continue;
         }
+
+        boolean castling = Character.toLowerCase(piece) == 'k'
+            && Math.abs(to % 8 - from % 8) == 2
+            && to / 8 == from / 8;
+        if (castling) {
+          try {
+            validateCastling(board, playerColor, from, to, moveHistory);
+            return true;
+          } catch (IllegalMoveException ignored) {
+            continue;
+          }
+        }
+
         boolean enPassant = isEnPassantMove(board, piece, playerColor, from, to, target,
             previousMove);
         if (!isLegalMove(board, piece, from, to, target) && !enPassant) {
@@ -242,7 +259,11 @@ public class ChessRuleService {
         if (enPassant) {
           movedBoard.setCharAt(from / 8 * 8 + to % 8, '.');
         }
-        movedBoard.setCharAt(to, piece);
+        char movedPiece = piece;
+        if (Character.toLowerCase(piece) == 'p' && isPromotionSquare(piece, to / 8)) {
+          movedPiece = playerColor.equals("白") ? 'Q' : 'q';
+        }
+        movedBoard.setCharAt(to, movedPiece);
         if (!isInCheck(movedBoard.toString(), playerColor)) {
           return true;
         }
