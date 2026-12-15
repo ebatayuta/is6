@@ -299,6 +299,57 @@ class MoveControllerTest {
     org.junit.jupiter.api.Assertions.assertEquals(1, moveCount(matchId));
   }
 
+  @Test
+  void stalemateIsSavedAndBothPlayersReceiveDrawState() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    String board = position(13, 'K', 30, 'Q', 7, 'k');
+    savePosition(matchId, board, "白");
+    String expectedBoard = replace(board, 30, '.');
+    expectedBoard = replace(expectedBoard, 22, 'Q');
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "30").param("to", "22"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard))
+        .andExpect(jsonPath("$.status").value("STALEMATE"))
+        .andExpect(jsonPath("$.winner").value(""))
+        .andExpect(jsonPath("$.state").value("STALEMATE_DRAW"))
+        .andExpect(jsonPath("$.turn").value("黒"));
+
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "white-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard))
+        .andExpect(jsonPath("$.state").value("STALEMATE_DRAW"));
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "black-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.board").value(expectedBoard))
+        .andExpect(jsonPath("$.state").value("STALEMATE_DRAW"));
+
+    org.junit.jupiter.api.Assertions.assertEquals(expectedBoard, storedBoard(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("黒", storedTurn(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("STALEMATE_DRAW", storedState(matchId));
+  }
+
+  @Test
+  void moveAfterStalemateDoesNotChangeSavedMatch() throws Exception {
+    String matchId = createMatch("white-player");
+    String board = position(53, 'K', 46, 'Q', 7, 'k');
+    savePosition(matchId, board, "黒");
+    jdbcTemplate.update("UPDATE match_info SET state = ? WHERE matchId = ?",
+        "STALEMATE_DRAW", matchId);
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "53").param("to", "44"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("対局は終了しています。"));
+
+    org.junit.jupiter.api.Assertions.assertEquals(board, storedBoard(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("黒", storedTurn(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("STALEMATE_DRAW", storedState(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals(0, moveCount(matchId));
+  }
+
   private String createMatch(String playerName) throws Exception {
     MvcResult result = mockMvc.perform(post("/matches/create").param("playerName", playerName))
         .andReturn();

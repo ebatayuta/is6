@@ -38,10 +38,15 @@
     if (result && result.status === "CHECKMATE") {
       statusElement.textContent = `チェックメイト 勝者: ${result.winner === "白" ? "白側" : "黒側"}`;
       boardElement.dataset.matchState = result.state;
+    } else if (result && result.status === "STALEMATE") {
+      statusElement.textContent = "ステイルメイト 引き分け";
+      boardElement.dataset.matchState = result.state;
     } else if (result && result.status === "CHECK") {
       statusElement.textContent = "チェック";
     } else if (boardElement.dataset.matchState && boardElement.dataset.matchState.startsWith("CHECKMATE")) {
       statusElement.textContent = `対局終了 勝者: ${boardElement.dataset.matchState.includes("WHITE_WIN") ? "白側" : "黒側"}`;
+    } else if (boardElement.dataset.matchState === "STALEMATE_DRAW") {
+      statusElement.textContent = "対局終了 ステイルメイト 引き分け";
     } else {
       statusElement.textContent = "対局中";
     }
@@ -51,7 +56,9 @@
     boardElement.replaceChildren();
     const board = boardElement.dataset.board;
     const blackPerspective = boardElement.dataset.playerColor === "黒";
-    const finished = boardElement.dataset.matchState && boardElement.dataset.matchState.startsWith("CHECKMATE");
+    const finished = boardElement.dataset.matchState
+      && (boardElement.dataset.matchState.startsWith("CHECKMATE")
+        || boardElement.dataset.matchState === "STALEMATE_DRAW");
     for (let displayIndex = 0; displayIndex < board.length; displayIndex += 1) {
       const index = blackPerspective ? board.length - 1 - displayIndex : displayIndex;
       const square = document.createElement("button");
@@ -103,14 +110,19 @@
         // 通信切断時の通知・復旧はIssue #8の対象外。
       })
       .finally(() => {
-        if (!boardElement.dataset.matchState.startsWith("CHECKMATE")) {
+        const finished = boardElement.dataset.matchState
+          && (boardElement.dataset.matchState.startsWith("CHECKMATE")
+            || boardElement.dataset.matchState === "STALEMATE_DRAW");
+        if (!finished) {
           window.setTimeout(syncMatch, syncIntervalMs);
         }
       });
   }
 
   function selectSquare(index) {
-    if (boardElement.dataset.matchState && boardElement.dataset.matchState.startsWith("CHECKMATE")) {
+    if (boardElement.dataset.matchState
+        && (boardElement.dataset.matchState.startsWith("CHECKMATE")
+          || boardElement.dataset.matchState === "STALEMATE_DRAW")) {
       return;
     }
     if (selectedIndex === null) {

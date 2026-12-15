@@ -30,7 +30,9 @@ public class MatchService {
     if (match == null) {
       throw new MatchNotFoundException();
     }
-    if (match.getState() != null && match.getState().startsWith("CHECKMATE")) {
+    if (match.getState() != null
+        && (match.getState().startsWith("CHECKMATE")
+            || match.getState().equals("STALEMATE_DRAW"))) {
       throw new MatchFinishedException();
     }
 
