@@ -56,6 +56,7 @@
       th:attr="data-board=${#strings.isEmpty(match.board) ? 'rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR' : match.board},data-match-id=${match.matchId},data-player-name=${playerName},data-player-color=${color},data-match-state=${match.state}">
     </div>
     <p id="move-error" role="alert"></p>
+    <button type="button" id="resign-button">投了</button>
     <dialog id="promotion-dialog" aria-labelledby="promotion-title">
       <h2 id="promotion-title">昇格する駒を選択</h2>
       <p>ポーンの昇格先を選んでください。</p>

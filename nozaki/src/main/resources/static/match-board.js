@@ -32,10 +32,12 @@
   function renderStatus(result) {
     renderMatchState(result);
     const statusElement = document.getElementById("match-status");
-    if (!statusElement) {
-      return;
-    }
-    if (result && result.status === "CHECKMATE") {
+    if (!statusElement) return;
+
+    if (result && result.status === "RESIGN") {
+      statusElement.textContent = `投了 勝者: ${result.winner === "白" ? "白側" : "黒側"}`;
+      boardElement.dataset.matchState = result.state;
+    } else if (result && result.status === "CHECKMATE") {
       statusElement.textContent = `チェックメイト 勝者: ${result.winner === "白" ? "白側" : "黒側"}`;
       boardElement.dataset.matchState = result.state;
     } else if (result && result.status === "STALEMATE") {
@@ -43,22 +45,30 @@
       boardElement.dataset.matchState = result.state;
     } else if (result && result.status === "CHECK") {
       statusElement.textContent = "チェック";
-    } else if (boardElement.dataset.matchState && boardElement.dataset.matchState.startsWith("CHECKMATE")) {
-      statusElement.textContent = `対局終了 勝者: ${boardElement.dataset.matchState.includes("WHITE_WIN") ? "白側" : "黒側"}`;
-    } else if (boardElement.dataset.matchState === "STALEMATE_DRAW") {
-      statusElement.textContent = "対局終了 ステイルメイト 引き分け";
+    } else if (isFinished()) {
+      if (boardElement.dataset.matchState === "STALEMATE_DRAW") {
+        statusElement.textContent = "対局終了 ステイルメイト 引き分け";
+      } else {
+        const resign = boardElement.dataset.matchState.startsWith("RESIGN");
+        statusElement.textContent = `${resign ? "投了" : "対局終了"} 勝者: ${boardElement.dataset.matchState.includes("WHITE_WIN") ? "白側" : "黒側"}`;
+      }
     } else {
       statusElement.textContent = "対局中";
     }
+  }
+
+  function isFinished() {
+    const state = boardElement.dataset.matchState;
+    return state && (state.startsWith("CHECKMATE")
+      || state.startsWith("RESIGN") || state === "STALEMATE_DRAW");
   }
 
   function renderBoard() {
     boardElement.replaceChildren();
     const board = boardElement.dataset.board;
     const blackPerspective = boardElement.dataset.playerColor === "黒";
-    const finished = boardElement.dataset.matchState
-      && (boardElement.dataset.matchState.startsWith("CHECKMATE")
-        || boardElement.dataset.matchState === "STALEMATE_DRAW");
+    const finished = isFinished();
+    resignButton.disabled = finished;
     for (let displayIndex = 0; displayIndex < board.length; displayIndex += 1) {
       const index = blackPerspective ? board.length - 1 - displayIndex : displayIndex;
       const square = document.createElement("button");
@@ -110,19 +120,14 @@
         // 通信切断時の通知・復旧はIssue #8の対象外。
       })
       .finally(() => {
-        const finished = boardElement.dataset.matchState
-          && (boardElement.dataset.matchState.startsWith("CHECKMATE")
-            || boardElement.dataset.matchState === "STALEMATE_DRAW");
-        if (!finished) {
+        if (!isFinished()) {
           window.setTimeout(syncMatch, syncIntervalMs);
         }
       });
   }
 
   function selectSquare(index) {
-    if (boardElement.dataset.matchState
-        && (boardElement.dataset.matchState.startsWith("CHECKMATE")
-          || boardElement.dataset.matchState === "STALEMATE_DRAW")) {
+    if (isFinished()) {
       return;
     }
     if (selectedIndex === null) {
@@ -206,6 +211,24 @@
       movePending = false;
     });
   }
+
+  const resignButton = document.getElementById("resign-button");
+  resignButton.addEventListener("click", () => {
+    if (!isFinished() && window.confirm("投了しますか？")) {
+      const body = new URLSearchParams({ playerName: boardElement.dataset.playerName });
+      fetch(`/matches/${boardElement.dataset.matchId}/resign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body
+      }).then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        applyMatchState(result);
+      }).catch((error) => {
+        document.getElementById("move-error").textContent = error.message;
+      });
+    }
+  });
 
   renderStatus();
   renderBoard();

@@ -30,9 +30,7 @@ public class MatchService {
     if (match == null) {
       throw new MatchNotFoundException();
     }
-    if (match.getState() != null
-        && (match.getState().startsWith("CHECKMATE")
-            || match.getState().equals("STALEMATE_DRAW"))) {
+    if (isFinished(match)) {
       throw new MatchFinishedException();
     }
 
@@ -104,6 +102,33 @@ public class MatchService {
     return matchMapper.selectMoveHistory(matchId);
   }
 
+  public Match resign(String matchId, String playerName) {
+    Match match = findMatch(matchId);
+    if (match == null) {
+      throw new MatchNotFoundException();
+    }
+    if (isFinished(match)) {
+      throw new MatchFinishedException();
+    }
+    if (match.getBlack() == null || match.getBlack().isEmpty()) {
+      throw new MatchOpponentMissingException();
+    }
+    if (!playerName.equals(match.getWhite()) && !playerName.equals(match.getBlack())) {
+      throw new MatchPlayerMismatchException();
+    }
+
+    match.setState(playerName.equals(match.getWhite())
+        ? "RESIGN_BLACK_WIN" : "RESIGN_WHITE_WIN");
+    matchMapper.updateBoardTurnAndState(match);
+    return match;
+  }
+
+  private boolean isFinished(Match match) {
+    String state = match.getState();
+    return state != null && (state.startsWith("CHECKMATE")
+        || state.startsWith("RESIGN") || state.equals("STALEMATE_DRAW"));
+  }
+
   public static class MatchNotFoundException extends RuntimeException {
   }
 
@@ -114,5 +139,8 @@ public class MatchService {
   }
 
   public static class MatchFinishedException extends RuntimeException {
+  }
+
+  public static class MatchOpponentMissingException extends RuntimeException {
   }
 }

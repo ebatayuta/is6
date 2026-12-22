@@ -47,6 +47,7 @@ public class MatchSyncController {
         ? "WAITING"
         : match.getState();
     String status = state.startsWith("CHECKMATE") ? "CHECKMATE"
+        : state.startsWith("RESIGN") ? "RESIGN"
         : state.startsWith("CHECK_") ? "CHECK" : "";
     String winner = state.contains("WHITE_WIN") ? "白"
         : state.contains("BLACK_WIN") ? "黒" : "";
