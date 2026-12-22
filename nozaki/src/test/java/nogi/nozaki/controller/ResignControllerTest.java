@@ -1,5 +1,6 @@
 package nogi.nozaki.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -12,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import nogi.nozaki.model.Match;
 import nogi.nozaki.service.MatchService;
 
 @SpringBootTest
@@ -46,32 +48,53 @@ class ResignControllerTest {
   }
 
   @Test
-  void missingOpponentRejectsResignation() throws Exception {
+  void missingOpponentRejectsResignationWithoutChangingMatch() throws Exception {
     String id = createMatch("white");
+    Match before = matchService.findMatch(id);
+    int historySize = matchService.getMoveHistory(id).size();
 
     mockMvc.perform(post("/matches/" + id + "/resign").param("playerName", "white"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.error").value("対局相手が参加していません。"));
+
+    assertUnchanged(id, before, historySize);
   }
 
   @Test
-  void unknownPlayerRejectsResignation() throws Exception {
+  void unknownPlayerRejectsResignationWithoutChangingMatch() throws Exception {
     String id = createMatch("white");
     matchService.joinMatch(id, "black");
+    Match before = matchService.findMatch(id);
+    int historySize = matchService.getMoveHistory(id).size();
 
     mockMvc.perform(post("/matches/" + id + "/resign").param("playerName", "unknown"))
         .andExpect(status().isForbidden());
+
+    assertUnchanged(id, before, historySize);
   }
 
   @Test
-  void finishedMatchRejectsResignationWithoutChangingState() throws Exception {
+  void finishedMatchRejectsResignationWithoutChangingMatch() throws Exception {
     String id = createMatch("white");
     matchService.joinMatch(id, "black");
     jdbcTemplate.update("UPDATE match_info SET state = ? WHERE matchId = ?",
         "CHECKMATE_WHITE_WIN", id);
+    Match before = matchService.findMatch(id);
+    int historySize = matchService.getMoveHistory(id).size();
 
     mockMvc.perform(post("/matches/" + id + "/resign").param("playerName", "white"))
-        .andExpect(status().isConflict());
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("対局は終了しています。"));
+
+    assertUnchanged(id, before, historySize);
+  }
+
+  private void assertUnchanged(String id, Match before, int historySize) {
+    Match after = matchService.findMatch(id);
+    assertEquals(before.getState(), after.getState());
+    assertEquals(before.getBoard(), after.getBoard());
+    assertEquals(before.getTurn(), after.getTurn());
+    assertEquals(historySize, matchService.getMoveHistory(id).size());
   }
 
   private String createMatch(String playerName) throws Exception {
