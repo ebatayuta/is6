@@ -10,6 +10,8 @@
   };
   const promotionDialog = document.getElementById("promotion-dialog");
   let selectedIndex = null;
+  let legalMoves = new Map();
+  let selectionRequestVersion = 0;
   let pendingPromotionMove = null;
   let movePending = false;
   let requestVersion = 0;
@@ -74,10 +76,18 @@
       const square = document.createElement("button");
       square.type = "button";
       square.className = "square";
+      square.dataset.squareIndex = String(index);
       square.setAttribute("role", "gridcell");
       square.setAttribute("aria-label", `盤面 ${index + 1}`);
       square.textContent = pieces[board[index]] || "";
       square.disabled = finished;
+      if (index === selectedIndex) {
+        square.classList.add("selected");
+      }
+      const legalMove = legalMoves.get(index);
+      if (legalMove) {
+        square.classList.add(legalMove.capture ? "legal-capture" : "legal-move");
+      }
       square.addEventListener("click", () => selectSquare(index));
       boardElement.appendChild(square);
     }
@@ -88,6 +98,8 @@
     boardElement.dataset.matchState = result.state;
     document.getElementById("turn").textContent = result.turn;
     selectedIndex = null;
+    legalMoves.clear();
+    selectionRequestVersion += 1;
     renderStatus(result);
     renderBoard();
   }
@@ -127,23 +139,86 @@
   }
 
   function selectSquare(index) {
-    if (isFinished()) {
+    if (isFinished() || movePending) {
       return;
     }
+
+    if (!isOwnTurn()) {
+      return;
+    }
+
+    const piece = boardElement.dataset.board[index];
+    if (isOwnPiece(piece)) {
+      if (selectedIndex === index) {
+        clearSelection();
+      } else {
+        selectedIndex = index;
+        legalMoves.clear();
+        const requestVersion = ++selectionRequestVersion;
+        renderBoard();
+        loadLegalMoves(index, requestVersion);
+      }
+      return;
+    }
+
     if (selectedIndex === null) {
-      selectedIndex = index;
-      boardElement.children[index].classList.add("selected");
       return;
     }
 
     const from = selectedIndex;
     selectedIndex = null;
+    legalMoves.clear();
+    selectionRequestVersion += 1;
+    renderBoard();
     if (isPromotionMove(from, index)) {
       pendingPromotionMove = { from, to: index };
       promotionDialog.showModal();
       return;
     }
     submitMove(from, index);
+  }
+
+  function isOwnTurn() {
+    return document.getElementById("turn").textContent === boardElement.dataset.playerColor;
+  }
+
+  function isOwnPiece(piece) {
+    if (!piece || piece === ".") {
+      return false;
+    }
+    return boardElement.dataset.playerColor === "白"
+      ? piece === piece.toUpperCase()
+      : piece === piece.toLowerCase();
+  }
+
+  function clearSelection() {
+    selectedIndex = null;
+    legalMoves.clear();
+    selectionRequestVersion += 1;
+    renderBoard();
+  }
+
+  function loadLegalMoves(from, version) {
+    const query = new URLSearchParams({
+      playerName: boardElement.dataset.playerName,
+      from: String(from)
+    });
+    fetch(`/matches/${boardElement.dataset.matchId}/legal-moves?${query}`)
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error);
+        }
+        if (version === selectionRequestVersion && selectedIndex === from && !movePending) {
+          legalMoves = new Map(result.map((move) => [move.to, move]));
+          renderBoard();
+        }
+      })
+      .catch((error) => {
+        if (version === selectionRequestVersion && selectedIndex === from) {
+          document.getElementById("move-error").textContent = error.message;
+        }
+      });
   }
 
   function isPromotionMove(from, to) {
@@ -181,6 +256,10 @@
       return;
     }
 
+    selectedIndex = null;
+    legalMoves.clear();
+    selectionRequestVersion += 1;
+    renderBoard();
     movePending = true;
     const version = ++requestVersion;
     const body = new URLSearchParams({

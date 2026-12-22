@@ -1,7 +1,13 @@
 package nogi.nozaki.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 
@@ -208,6 +214,98 @@ class ChessRuleServiceTest {
 
     assertEquals('.', nextMove.board().charAt(12));
     assertEquals('p', nextMove.board().charAt(28));
+  }
+
+  @Test
+  void legalMovesForInitialWhitePawnIncludeOneAndTwoSquareMoves() {
+    List<ChessRuleService.LegalMove> moves =
+        chessRuleService.legalMoves(INITIAL_BOARD, "白", "白", 52);
+
+    assertEquals(Set.of(36, 44), destinations(moves));
+    assertTrue(moves.stream().noneMatch(ChessRuleService.LegalMove::capture));
+  }
+
+  @Test
+  void legalMovesForKnightContainOnlyKnightDestinations() {
+    String board = position(60, 'K', 4, 'k', 42, 'N');
+
+    Set<Integer> destinations = destinations(chessRuleService.legalMoves(board, "白", "白", 42));
+
+    assertEquals(Set.of(25, 27, 32, 36, 48, 52, 57, 59), destinations);
+  }
+
+  @Test
+  void bishopQueenAndKingUseTheirExpectedMovementPatterns() {
+    String bishopBoard = position(60, 'K', 4, 'k', 35, 'B');
+    Set<Integer> bishopMoves = destinations(
+        chessRuleService.legalMoves(bishopBoard, "白", "白", 35));
+    assertTrue(bishopMoves.contains(26));
+    assertFalse(bishopMoves.contains(34));
+
+    String queenBoard = position(60, 'K', 4, 'k', 35, 'Q');
+    Set<Integer> queenMoves = destinations(
+        chessRuleService.legalMoves(queenBoard, "白", "白", 35));
+    assertTrue(queenMoves.contains(34));
+    assertTrue(queenMoves.contains(26));
+    assertFalse(queenMoves.contains(45));
+
+    String kingBoard = position(60, 'K', 4, 'k', 0, 'r');
+    Set<Integer> kingMoves = destinations(
+        chessRuleService.legalMoves(kingBoard, "白", "白", 60));
+    assertEquals(Set.of(51, 52, 53, 59, 61), kingMoves);
+  }
+
+  @Test
+  void slidingPieceMovesStopAtFriendlyBlockers() {
+    String board = position(60, 'K', 4, 'k', 56, 'R');
+    board = replace(board, 48, 'P');
+
+    Set<Integer> destinations = destinations(chessRuleService.legalMoves(board, "白", "白", 56));
+
+    assertFalse(destinations.contains(48));
+    assertFalse(destinations.contains(40));
+    assertTrue(destinations.contains(57));
+  }
+
+  @Test
+  void legalMovesMarkCapturesAndExcludeMovesThatExposeOwnKingToCheck() {
+    String captureBoard = position(60, 'K', 4, 'k', 40, 'R');
+    captureBoard = replace(captureBoard, 32, 'p');
+    List<ChessRuleService.LegalMove> captureMoves =
+        chessRuleService.legalMoves(captureBoard, "白", "白", 40);
+    assertTrue(captureMoves.contains(new ChessRuleService.LegalMove(32, true)));
+    assertTrue(captureMoves.contains(new ChessRuleService.LegalMove(48, false)));
+
+    String pinnedBoard = position(60, 'K', 4, 'r', 52, 'R');
+    pinnedBoard = replace(pinnedBoard, 0, 'k');
+    Set<Integer> pinnedMoves = destinations(
+        chessRuleService.legalMoves(pinnedBoard, "白", "白", 52));
+    assertFalse(pinnedMoves.contains(51));
+    assertTrue(pinnedMoves.contains(44));
+  }
+
+  @Test
+  void legalMovesRejectWrongTurnAndDoNotIncludePromotionOrCastling() {
+    assertThrows(ChessRuleService.IllegalMoveException.class,
+        () -> chessRuleService.legalMoves(INITIAL_BOARD, "黒", "白", 52));
+
+    String promotionBoard = position(63, 'K', 7, 'k', 8, 'P');
+    assertFalse(destinations(chessRuleService.legalMoves(promotionBoard, "白", "白", 8))
+        .contains(0));
+
+    String castlingBoard = position(60, 'K', 63, 'R', 4, 'k');
+    assertFalse(destinations(chessRuleService.legalMoves(castlingBoard, "白", "白", 60))
+        .contains(62));
+  }
+
+  private Set<Integer> destinations(List<ChessRuleService.LegalMove> moves) {
+    return moves.stream().map(ChessRuleService.LegalMove::to).collect(Collectors.toSet());
+  }
+
+  private String position(int firstIndex, char firstPiece, int secondIndex, char secondPiece,
+      int thirdIndex, char thirdPiece) {
+    return replace(replace(replace(".".repeat(64), firstIndex, firstPiece), secondIndex,
+        secondPiece), thirdIndex, thirdPiece);
   }
 
   private String replace(String board, int index, char piece) {
