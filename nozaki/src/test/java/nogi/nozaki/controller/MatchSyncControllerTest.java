@@ -78,6 +78,21 @@ class MatchSyncControllerTest {
   }
 
   @Test
+  void bothPlayersCanReadResignationStateAndWinner() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    matchService.resign(matchId, "white-player");
+
+    for (String playerName : new String[] { "white-player", "black-player" }) {
+      mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", playerName))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.status", equalTo("RESIGN")))
+          .andExpect(jsonPath("$.winner", equalTo("黒")))
+          .andExpect(jsonPath("$.state", equalTo("RESIGN_BLACK_WIN")));
+    }
+  }
+
+  @Test
   void syncReturnsInitialBoardAndWhiteTurnForNewMatch() throws Exception {
     String matchId = createMatch("white-player");
 
@@ -96,6 +111,15 @@ class MatchSyncControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(org.hamcrest.Matchers.containsString(
             "id=\"match-state\">WAITING</span>")));
+  }
+
+  @Test
+  void matchPageRendersResignationButton() throws Exception {
+    String matchId = createMatch("white-player");
+
+    mockMvc.perform(get("/matches/" + matchId).param("playerName", "white-player"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"resign-button\"")));
   }
 
   @Test
