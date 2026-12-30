@@ -1,5 +1,6 @@
 package nogi.nozaki.service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -99,6 +100,40 @@ public class ChessRuleService {
       return new MoveResult(moved, nextTurn, "STALEMATE", "", "STALEMATE_DRAW");
     }
     return new MoveResult(moved, nextTurn, "", "", "ONGOING");
+  }
+
+  public List<LegalMove> legalMoves(String board, String turn, String playerColor, int from) {
+    validateBoard(board);
+    validateSquare(from);
+
+    String currentTurn = turn == null || turn.isEmpty() ? "白" : turn;
+    if (!currentTurn.equals(playerColor)) {
+      throw new IllegalMoveException("相手の手番です。");
+    }
+
+    char piece = board.charAt(from);
+    if (piece == '.' || !belongsTo(piece, playerColor)) {
+      return List.of();
+    }
+
+    List<LegalMove> legalMoves = new ArrayList<>();
+    for (int to = 0; to < 64; to++) {
+      char target = board.charAt(to);
+      if ((target != '.' && belongsTo(target, playerColor))
+          || Character.toLowerCase(target) == 'k'
+          || (Character.toLowerCase(piece) == 'p' && isPromotionSquare(piece, to / 8))
+          || !isLegalMove(board, piece, from, to, target)) {
+        continue;
+      }
+
+      StringBuilder movedBoard = new StringBuilder(board);
+      movedBoard.setCharAt(from, '.');
+      movedBoard.setCharAt(to, piece);
+      if (!isInCheck(movedBoard.toString(), playerColor)) {
+        legalMoves.add(new LegalMove(to, target != '.'));
+      }
+    }
+    return List.copyOf(legalMoves);
   }
 
   private boolean isPromotionSquare(char pawn, int row) {
@@ -390,6 +425,9 @@ public class ChessRuleService {
   }
 
   public record MoveResult(String board, String turn, String status, String winner, String state) {
+  }
+
+  public record LegalMove(int to, boolean capture) {
   }
 
   public static class IllegalMoveException extends RuntimeException {
