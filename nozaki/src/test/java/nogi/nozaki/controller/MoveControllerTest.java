@@ -46,6 +46,92 @@ class MoveControllerTest {
   }
 
   @Test
+  void firstLegalWhiteMoveStartsBlackClockWithTenMinutesEach() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "36"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.whiteTimeRemainingMs").value(600000))
+        .andExpect(jsonPath("$.blackTimeRemainingMs").value(
+            org.hamcrest.Matchers.lessThanOrEqualTo(600000)))
+        .andExpect(jsonPath("$.clockStarted").value(true));
+
+    var match = matchService.findMatch(matchId);
+    org.junit.jupiter.api.Assertions.assertEquals(600000L, match.getWhiteTimeRemainingMs());
+    org.junit.jupiter.api.Assertions.assertTrue(match.getBlackTimeRemainingMs() > 0L);
+    org.junit.jupiter.api.Assertions.assertEquals(true, match.isClockStarted());
+    org.junit.jupiter.api.Assertions.assertNotNull(match.getClockStartedAt());
+
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "black-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.whiteTimeRemainingMs").value(600000))
+        .andExpect(jsonPath("$.blackTimeRemainingMs").value(
+            org.hamcrest.Matchers.lessThanOrEqualTo(600000)))
+        .andExpect(jsonPath("$.clockStarted").value(true));
+  }
+
+  @Test
+  void legalMoveDeductsOnlyTheMovingSideAndSwitchesTheClock() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "36"))
+        .andExpect(status().isOk());
+    long oldStartedAt = System.currentTimeMillis() - 2500L;
+    jdbcTemplate.update("UPDATE match_info SET blackTimeRemainingMs = ?, clockStartedAt = ? "
+        + "WHERE matchId = ?", 600000L, oldStartedAt, matchId);
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "black-player").param("from", "12").param("to", "28"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.turn").value("白"))
+        .andExpect(jsonPath("$.whiteTimeRemainingMs").value(600000))
+        .andExpect(jsonPath("$.blackTimeRemainingMs",
+            org.hamcrest.Matchers.lessThan(598000)))
+        .andExpect(jsonPath("$.clockStarted").value(true));
+
+    var match = matchService.findMatch(matchId);
+    org.junit.jupiter.api.Assertions.assertTrue(match.getClockStartedAt() > oldStartedAt);
+    org.junit.jupiter.api.Assertions.assertEquals(600000L, match.getWhiteTimeRemainingMs());
+  }
+
+  @Test
+  void timeoutDuringMoveIsSavedAndSubsequentMovesAreRejected() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "36"))
+        .andExpect(status().isOk());
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "black-player").param("from", "12").param("to", "28"))
+        .andExpect(status().isOk());
+
+    String boardBeforeTimeout = storedBoard(matchId);
+    jdbcTemplate.update("UPDATE match_info SET whiteTimeRemainingMs = ?, clockStartedAt = ? "
+        + "WHERE matchId = ?", 50L, 1L, matchId);
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "44"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("TIMEOUT"))
+        .andExpect(jsonPath("$.winner").value("黒"))
+        .andExpect(jsonPath("$.state").value("TIMEOUT_BLACK_WIN"))
+        .andExpect(jsonPath("$.whiteTimeRemainingMs").value(0))
+        .andExpect(jsonPath("$.clockStarted").value(false));
+
+    org.junit.jupiter.api.Assertions.assertEquals(boardBeforeTimeout, storedBoard(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals("TIMEOUT_BLACK_WIN", storedState(matchId));
+    org.junit.jupiter.api.Assertions.assertEquals(2, moveCount(matchId));
+
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "44"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.error").value("対局は終了しています。"));
+  }
+
+  @Test
   void blackCannotMoveDuringWhiteTurn() throws Exception {
     String matchId = createMatch("white-player");
     matchService.joinMatch(matchId, "black-player");

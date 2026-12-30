@@ -30,9 +30,7 @@ public class MatchService {
     if (match == null) {
       throw new MatchNotFoundException();
     }
-    if (match.getState() != null
-        && (match.getState().startsWith("CHECKMATE")
-            || match.getState().equals("STALEMATE_DRAW"))) {
+    if (isFinished(match.getState())) {
       throw new MatchFinishedException();
     }
 
@@ -45,6 +43,15 @@ public class MatchService {
       throw new MatchPlayerMismatchException();
     }
 
+    long now = System.currentTimeMillis();
+    if (match.isClockStarted()) {
+      if (updateElapsedTime(match, now)) {
+        matchMapper.updateBoardTurnAndState(match);
+        return timeoutResult(match);
+      }
+      matchMapper.updateClock(match);
+    }
+
     String board = match.getBoard().isEmpty()
         ? "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR"
         : match.getBoard();
@@ -55,6 +62,13 @@ public class MatchService {
     match.setBoard(result.board());
     match.setTurn(result.turn());
     match.setState(result.state());
+    if (isFinished(result.state())) {
+      match.setClockStarted(false);
+      match.setClockStartedAt(null);
+    } else if (!match.isClockStarted() && "白".equals(playerColor)) {
+      match.setClockStarted(true);
+      match.setClockStartedAt(now);
+    }
     matchMapper.updateBoardTurnAndState(match);
     matchMapper.insertMoveHistory(new MoveHistory(
         matchId, matchMapper.selectMoveCount(matchId) + 1, playerColor, from, to));
@@ -98,6 +112,53 @@ public class MatchService {
 
   public Match findMatch(String matchId) {
     return matchMapper.selectByMatchId(matchId);
+  }
+
+  public void refreshClock(Match match) {
+    if (!match.isClockStarted() || isFinished(match.getState())) {
+      return;
+    }
+    updateElapsedTime(match, System.currentTimeMillis());
+    matchMapper.updateClock(match);
+  }
+
+  private boolean updateElapsedTime(Match match, long now) {
+    String turn = match.getTurn() == null || match.getTurn().isEmpty()
+        ? "白" : match.getTurn();
+    long startedAt = match.getClockStartedAt() == null ? now : match.getClockStartedAt();
+    long elapsed = Math.max(0L, now - startedAt);
+    if ("白".equals(turn)) {
+      long remaining = Math.max(0L, match.getWhiteTimeRemainingMs() - elapsed);
+      match.setWhiteTimeRemainingMs(remaining);
+      if (remaining == 0L) {
+        match.setState("TIMEOUT_BLACK_WIN");
+      }
+    } else {
+      long remaining = Math.max(0L, match.getBlackTimeRemainingMs() - elapsed);
+      match.setBlackTimeRemainingMs(remaining);
+      if (remaining == 0L) {
+        match.setState("TIMEOUT_WHITE_WIN");
+      }
+    }
+
+    if (isFinished(match.getState())) {
+      match.setClockStarted(false);
+      match.setClockStartedAt(null);
+      return true;
+    }
+    match.setClockStartedAt(now);
+    return false;
+  }
+
+  private ChessRuleService.MoveResult timeoutResult(Match match) {
+    String winner = match.getState().equals("TIMEOUT_WHITE_WIN") ? "白" : "黒";
+    return new ChessRuleService.MoveResult(
+        match.getBoard(), match.getTurn(), "TIMEOUT", winner, match.getState());
+  }
+
+  private boolean isFinished(String state) {
+    return state != null && (state.startsWith("CHECKMATE")
+        || state.equals("STALEMATE_DRAW") || state.startsWith("TIMEOUT_"));
   }
 
   public List<MoveHistory> getMoveHistory(String matchId) {

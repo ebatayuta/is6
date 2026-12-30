@@ -4,7 +4,11 @@ CREATE TABLE match_info (
     black VARCHAR(255) NOT NULL,
     board VARCHAR(10000) NOT NULL,
     turn VARCHAR(32) NOT NULL,
-    state VARCHAR(32) NOT NULL
+    state VARCHAR(32) NOT NULL,
+    whiteTimeRemainingMs BIGINT NOT NULL DEFAULT 600000,
+    blackTimeRemainingMs BIGINT NOT NULL DEFAULT 600000,
+    clockStartedAt BIGINT,
+    clockStarted BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 CREATE TABLE move_history (

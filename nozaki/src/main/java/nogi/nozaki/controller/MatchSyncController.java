@@ -37,6 +37,8 @@ public class MatchSyncController {
           .body(Map.of("error", "この対局の参加者ではありません。"));
     }
 
+            matchService.refreshClock(match);
+
     String board = match.getBoard() == null || match.getBoard().isEmpty()
         ? INITIAL_BOARD
         : match.getBoard();
@@ -47,13 +49,17 @@ public class MatchSyncController {
         ? "WAITING"
         : match.getState();
     String status = state.startsWith("CHECKMATE") ? "CHECKMATE"
-        : state.startsWith("CHECK_") ? "CHECK" : "";
-    String winner = state.contains("WHITE_WIN") ? "白"
-        : state.contains("BLACK_WIN") ? "黒" : "";
+      : state.startsWith("CHECK_") ? "CHECK"
+      : state.startsWith("TIMEOUT_") ? "TIMEOUT"
+      : state.equals("STALEMATE_DRAW") ? "STALEMATE" : "";
+    String winner = state.endsWith("WHITE_WIN") ? "白"
+      : state.endsWith("BLACK_WIN") ? "黒" : "";
 
-    return ResponseEntity.ok(new MatchSyncResponse(board, turn, status, winner, state));
+    return ResponseEntity.ok(new MatchSyncResponse(board, turn, status, winner, state,
+      match.getWhiteTimeRemainingMs(), match.getBlackTimeRemainingMs(), match.isClockStarted()));
   }
 
-  public record MatchSyncResponse(String board, String turn, String status, String winner, String state) {
+    public record MatchSyncResponse(String board, String turn, String status, String winner,
+      String state, long whiteTimeRemainingMs, long blackTimeRemainingMs, boolean clockStarted) {
   }
 }

@@ -1,7 +1,9 @@
 package nogi.nozaki.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,10 @@ class MatchMapperTest {
 		assertEquals(expected.getBoard(), actual.getBoard());
 		assertEquals(expected.getTurn(), actual.getTurn());
 		assertEquals(expected.getState(), actual.getState());
+		assertEquals(600000L, actual.getWhiteTimeRemainingMs());
+		assertEquals(600000L, actual.getBlackTimeRemainingMs());
+		assertNull(actual.getClockStartedAt());
+		assertFalse(actual.isClockStarted());
 	}
 
 	@Test
@@ -47,5 +53,8 @@ class MatchMapperTest {
 		assertEquals(original.getBoard(), actual.getBoard());
 		assertEquals(original.getTurn(), actual.getTurn());
 		assertEquals(original.getState(), actual.getState());
+		assertEquals(600000L, actual.getWhiteTimeRemainingMs());
+		assertEquals(600000L, actual.getBlackTimeRemainingMs());
+		assertFalse(actual.isClockStarted());
 	}
 }

@@ -7,6 +7,10 @@ public class Match {
 	private String board;
 	private String turn;
 	private String state;
+	private long whiteTimeRemainingMs = 600000L;
+	private long blackTimeRemainingMs = 600000L;
+	private Long clockStartedAt;
+	private boolean clockStarted;
 
 	public Match() {
 	}
@@ -66,5 +70,37 @@ public class Match {
 
 	public void setState(String state) {
 		this.state = state;
+	}
+
+	public long getWhiteTimeRemainingMs() {
+		return whiteTimeRemainingMs;
+	}
+
+	public void setWhiteTimeRemainingMs(long whiteTimeRemainingMs) {
+		this.whiteTimeRemainingMs = whiteTimeRemainingMs;
+	}
+
+	public long getBlackTimeRemainingMs() {
+		return blackTimeRemainingMs;
+	}
+
+	public void setBlackTimeRemainingMs(long blackTimeRemainingMs) {
+		this.blackTimeRemainingMs = blackTimeRemainingMs;
+	}
+
+	public Long getClockStartedAt() {
+		return clockStartedAt;
+	}
+
+	public void setClockStartedAt(Long clockStartedAt) {
+		this.clockStartedAt = clockStartedAt;
+	}
+
+	public boolean isClockStarted() {
+		return clockStarted;
+	}
+
+	public void setClockStarted(boolean clockStarted) {
+		this.clockStarted = clockStarted;
 	}
 }

@@ -22,18 +22,22 @@ public class MoveController {
   }
 
   @PostMapping("/matches/{matchId}/move")
-  public ResponseEntity<Map<String, String>> move(@PathVariable String matchId,
+  public ResponseEntity<Map<String, Object>> move(@PathVariable String matchId,
       @RequestParam String playerName, @RequestParam int from, @RequestParam int to,
       @RequestParam(required = false) String promotion) {
     try {
       ChessRuleService.MoveResult result = matchService.move(
           matchId, playerName, from, to, promotion);
+        var match = matchService.findMatch(matchId);
       return ResponseEntity.ok(Map.of(
           "board", result.board(),
           "turn", result.turn(),
           "status", result.status(),
           "winner", result.winner(),
-          "state", result.state()));
+          "state", result.state(),
+          "whiteTimeRemainingMs", match.getWhiteTimeRemainingMs(),
+          "blackTimeRemainingMs", match.getBlackTimeRemainingMs(),
+          "clockStarted", match.isClockStarted()));
     } catch (MatchService.MatchNotFoundException exception) {
       return error(HttpStatus.NOT_FOUND, "対局が見つかりません。");
     } catch (MatchService.MatchPlayerMismatchException exception) {
@@ -45,7 +49,7 @@ public class MoveController {
     }
   }
 
-  private ResponseEntity<Map<String, String>> error(HttpStatus status, String message) {
+  private ResponseEntity<Map<String, Object>> error(HttpStatus status, String message) {
     return ResponseEntity.status(status).body(Map.of("error", message));
   }
 }

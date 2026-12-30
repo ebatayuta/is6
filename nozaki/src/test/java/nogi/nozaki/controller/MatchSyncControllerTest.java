@@ -89,6 +89,53 @@ class MatchSyncControllerTest {
   }
 
   @Test
+  void syncDeductsOnlyCurrentPlayersTimeAndKeepsClockAcrossRejoin() throws Exception {
+    String matchId = createMatch("white-player");
+    matchService.joinMatch(matchId, "black-player");
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "36"))
+        .andExpect(status().isOk());
+    jdbcTemplate.update("UPDATE match_info SET blackTimeRemainingMs = ?, clockStartedAt = ? "
+        + "WHERE matchId = ?", 543210L, System.currentTimeMillis() - 2500L, matchId);
+
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "black-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.whiteTimeRemainingMs", equalTo(600000)))
+        .andExpect(jsonPath("$.blackTimeRemainingMs", org.hamcrest.Matchers.lessThan(543210)))
+        .andExpect(jsonPath("$.clockStarted", equalTo(true)));
+
+    long blackTimeAfterSync = matchService.findMatch(matchId).getBlackTimeRemainingMs();
+    matchService.rejoinMatch(matchId, "black-player");
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "black-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.blackTimeRemainingMs", org.hamcrest.Matchers.lessThan(543210)))
+        .andExpect(jsonPath("$.blackTimeRemainingMs",
+            org.hamcrest.Matchers.greaterThan((int) (blackTimeAfterSync - 1000L))));
+  }
+
+  @Test
+  void syncFinalizesTimeoutAndReportsTheWinner() throws Exception {
+    String matchId = createMatch("white-player");
+    mockMvc.perform(post("/matches/" + matchId + "/move")
+        .param("playerName", "white-player").param("from", "52").param("to", "36"))
+        .andExpect(status().isOk());
+    jdbcTemplate.update("UPDATE match_info SET blackTimeRemainingMs = ?, clockStartedAt = ? "
+        + "WHERE matchId = ?", 10L, 1L, matchId);
+
+    mockMvc.perform(get("/matches/" + matchId + "/sync").param("playerName", "white-player"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status", equalTo("TIMEOUT")))
+        .andExpect(jsonPath("$.winner", equalTo("白")))
+        .andExpect(jsonPath("$.state", equalTo("TIMEOUT_WHITE_WIN")))
+        .andExpect(jsonPath("$.blackTimeRemainingMs", equalTo(0)))
+        .andExpect(jsonPath("$.clockStarted", equalTo(false)));
+
+    var match = matchService.findMatch(matchId);
+    org.junit.jupiter.api.Assertions.assertEquals("TIMEOUT_WHITE_WIN", match.getState());
+    org.junit.jupiter.api.Assertions.assertEquals(0L, match.getBlackTimeRemainingMs());
+  }
+
+  @Test
   void matchPageRendersUpdatableMatchStateField() throws Exception {
     String matchId = createMatch("white-player");
 
